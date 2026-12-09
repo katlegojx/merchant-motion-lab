@@ -152,7 +152,10 @@ export function useBarcodeScanner(onCode: (code: string) => void): UseScanner {
 
       video.srcObject = stream;
       video.muted = true;
-      await video.play().catch(() => undefined);
+      // Do not wait for playback to settle: some browsers leave this promise
+      // pending, which used to freeze the panel on "Starting the camera…".
+      // The decoder reads the element either way.
+      void video.play().catch(() => undefined);
 
       const loop = createBarcodeScanLoop({
         decode: async () => {
