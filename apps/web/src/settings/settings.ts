@@ -36,6 +36,11 @@ export type Learn = {
   enabled: boolean;
 };
 
+export type Helper = {
+  /** The Ask button on Today. Off hides it; nothing else changes. */
+  enabled: boolean;
+};
+
 export type ShopSettings = {
   /** Empty means "use the shop record". */
   name: string;
@@ -49,6 +54,7 @@ export type Settings = {
   appearance: Appearance;
   notifications: Notifications;
   learn: Learn;
+  helper: Helper;
   shop: ShopSettings;
 };
 
@@ -96,6 +102,9 @@ export const DEFAULT_SETTINGS: Settings = {
   learn: {
     enabled: true,
   },
+  helper: {
+    enabled: true,
+  },
   shop: {
     name: "",
     currency: "",
@@ -138,6 +147,7 @@ export function readSettings(raw: unknown): Settings {
   const appearance = (source.appearance ?? {}) as Partial<Appearance>;
   const notifications = (source.notifications ?? {}) as Partial<Notifications>;
   const learn = (source.learn ?? {}) as Partial<Learn>;
+  const helper = (source.helper ?? {}) as Partial<Helper>;
   const shop = (source.shop ?? {}) as Partial<ShopSettings>;
   const base = DEFAULT_SETTINGS;
 
@@ -181,6 +191,9 @@ export function readSettings(raw: unknown): Settings {
     },
     learn: {
       enabled: flag(learn.enabled, base.learn.enabled),
+    },
+    helper: {
+      enabled: flag(helper.enabled, base.helper.enabled),
     },
     shop: {
       name: text(shop.name, base.shop.name),

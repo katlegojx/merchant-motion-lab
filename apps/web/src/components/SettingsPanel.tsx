@@ -27,6 +27,8 @@ type Props = {
   mode: "firestore" | "local";
   store: Store | null;
   products: Product[];
+  /** True when "Open a lesson" asked for the list to be shown. */
+  learnOpen: boolean;
   onSignOut: () => Promise<void>;
 };
 
@@ -87,6 +89,7 @@ export function SettingsPanel({
   mode,
   store,
   products,
+  learnOpen,
   onSignOut,
 }: Props) {
   const [current, setCurrent] = useState("");
@@ -452,7 +455,8 @@ export function SettingsPanel({
           </div>
         </div>
 
-        <details className="learn-list">
+        <details className="learn-list" open={learnOpen || undefined}>
+
           <summary>List all {LESSONS.length} lessons</summary>
           <ul>
             {LESSONS.map((entry) => (
@@ -466,6 +470,40 @@ export function SettingsPanel({
             ))}
           </ul>
         </details>
+      </section>
+
+      {/* --------------------------------------------------------- helper */}
+      <section className="card group">
+        <header className="group__head">
+          <h2>Helper</h2>
+          <p className="note">
+            A chat on Today that answers questions about this app. It sends
+            your typed question to a free service, and nothing else.
+          </p>
+        </header>
+
+        <div className="rows">
+          <div className="row">
+            <div className="row__label">
+              <b>Ask button</b>
+              <small>
+                Off hides the button on Today. No account, no card, no key.
+              </small>
+            </div>
+            <Switch
+              label="Ask button"
+              on={settings.helper.enabled}
+              onLabel="On"
+              offLabel="Off"
+              onToggle={() =>
+                update((now) => ({
+                  ...now,
+                  helper: { ...now.helper, enabled: !now.helper.enabled },
+                }))
+              }
+            />
+          </div>
+        </div>
       </section>
 
       {/* -------------------------------------------------------- account */}
