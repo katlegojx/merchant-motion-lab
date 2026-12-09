@@ -349,12 +349,15 @@ export default function App() {
 
         {store && role !== null ? (
           <>
-            {tab === "dashboard" ? <Dashboard products={products} now={now} /> : null}
+            {tab === "dashboard" ? (
+              <Dashboard products={products} now={now} currency={store.currency} />
+            ) : null}
 
             {tab === "stock" ? (
               <StockTable
                 products={products}
                 now={now}
+                currency={store.currency}
                 canEdit={can(role, "writeStock")}
                 canDelete={can(role, "deleteStock")}
                 onEdit={(product) => {
@@ -368,12 +371,20 @@ export default function App() {
             {tab === "add" ? (
               <ProductForm
                 editing={editing}
+                currency={store.currency}
                 onSubmit={saveProduct}
                 onCancel={() => setEditing(null)}
               />
             ) : null}
 
-            {tab === "report" ? <ReportPanel products={products} now={now} /> : null}
+            {tab === "report" ? (
+              <ReportPanel
+                products={products}
+                now={now}
+                storeName={store.name}
+                currency={store.currency}
+              />
+            ) : null}
 
             {tab === "team" ? (
               <TeamPanel

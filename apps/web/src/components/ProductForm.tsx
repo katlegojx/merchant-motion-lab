@@ -7,11 +7,12 @@ import {
 
 import type { Product } from "../data/types";
 import { errorMessage } from "../data/types";
-import { money } from "@refiner/contract";
+import { formatMoney } from "../lib/format";
 import { BarcodeScanner } from "./BarcodeScanner";
 
 type Props = {
   editing: Product | null;
+  currency: string;
   onSubmit: (input: ProductInput) => Promise<void>;
   onCancel: () => void;
 };
@@ -57,7 +58,7 @@ function toNumber(value: string): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-export function ProductForm({ editing, onSubmit, onCancel }: Props) {
+export function ProductForm({ editing, currency, onSubmit, onCancel }: Props) {
   const [form, setForm] = useState<FormState>(() => toForm(editing));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -230,7 +231,7 @@ export function ProductForm({ editing, onSubmit, onCancel }: Props) {
 
       {form.buy || form.sell ? (
         <p className="note">
-          Margin per unit: <b>{money(margin)}</b>
+          Margin per unit: <b>{formatMoney(margin, currency)}</b>
           {margin < 0 ? " — selling below cost." : ""}
         </p>
       ) : null}

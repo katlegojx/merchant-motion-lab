@@ -4,10 +4,18 @@ import { buildReport } from "@refiner/contract";
 import type { Product } from "../data/types";
 import { downloadCsv } from "../lib/csv";
 
-type Props = { products: Product[]; now: Date };
+type Props = {
+  products: Product[];
+  now: Date;
+  storeName: string;
+  currency: string;
+};
 
-export function ReportPanel({ products, now }: Props) {
-  const report = useMemo(() => buildReport(products, now), [products, now]);
+export function ReportPanel({ products, now, storeName, currency }: Props) {
+  const report = useMemo(
+    () => buildReport(products, now, storeName, currency),
+    [products, now, storeName, currency],
+  );
   const [copied, setCopied] = useState<string | null>(null);
 
   async function copy() {

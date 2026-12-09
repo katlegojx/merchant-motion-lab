@@ -1,11 +1,11 @@
-import { daysUntil, money, summarise } from "@refiner/contract";
+import { daysUntil, summarise } from "@refiner/contract";
 
 import type { Product } from "../data/types";
-import { describeExpiry, shortDate } from "../lib/format";
+import { describeExpiry, formatMoney, shortDate } from "../lib/format";
 
-type Props = { products: Product[]; now: Date };
+type Props = { products: Product[]; now: Date; currency: string };
 
-export function Dashboard({ products, now }: Props) {
+export function Dashboard({ products, now, currency }: Props) {
   const summary = summarise(products, now);
 
   const attention = products
@@ -26,7 +26,7 @@ export function Dashboard({ products, now }: Props) {
         <article className="stat stat--danger">
           <span className="stat__label">Expired</span>
           <b>{summary.expired}</b>
-          <small>{money(summary.expiredValue)} at cost</small>
+          <small>{formatMoney(summary.expiredValue, currency)} at cost</small>
         </article>
         <article className="stat stat--warn">
           <span className="stat__label">Due in 2 days</span>
@@ -84,20 +84,21 @@ export function Dashboard({ products, now }: Props) {
         <div className="money-row">
           <div>
             <span className="stat__label">Already expired</span>
-            <b>{money(summary.expiredValue)}</b>
+            <b>{formatMoney(summary.expiredValue, currency)}</b>
           </div>
           <div>
             <span className="stat__label">At risk this week</span>
-            <b>{money(summary.atRiskValue)}</b>
+            <b>{formatMoney(summary.atRiskValue, currency)}</b>
           </div>
           <div>
             <span className="stat__label">Shelf value</span>
             <b>
-              {money(
+              {formatMoney(
                 products.reduce(
                   (total, product) => total + product.sell * product.qty,
                   0,
                 ),
+                currency,
               )}
             </b>
           </div>

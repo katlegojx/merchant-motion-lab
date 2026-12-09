@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildReport,
   daysUntil,
+  formatMoney,
   money,
   parseCalendarDate,
   statusFor,
@@ -94,6 +95,19 @@ describe("money", () => {
     expect(money(1234.567)).toBe("R1 234.57");
     expect(money(-45)).toBe("-R45.00");
   });
+
+  it("wears the store's own currency, not the rand", () => {
+    expect(formatMoney(1234.5, "ZAR")).toBe("R1 234.50");
+    expect(formatMoney(1234.5, "USD")).toBe("$1 234.50");
+    expect(formatMoney(12.5, "EUR")).toBe("€12.50");
+    expect(formatMoney(12.5, "KES")).toBe("KSh 12.50");
+    expect(money(12.5, "GBP")).toBe("£12.50");
+  });
+
+  it("prints an unknown code instead of guessing a symbol", () => {
+    expect(formatMoney(5, "xts")).toBe("XTS 5.00");
+    expect(formatMoney(5, "")).toBe("R5.00");
+  });
 });
 
 describe("summarise", () => {
@@ -158,6 +172,14 @@ describe("buildReport", () => {
     const report = buildReport(lines, NOW);
     expect(report).toContain("SEDIBA SPAR EXPRESS - STOCK REPORT");
     expect(report).toContain("Generated 2026-12-03 (UTC)");
+  });
+
+  it("uses the store's name and currency when it is given them", () => {
+    const report = buildReport(lines, NOW, "Sediba Express", "USD");
+    expect(report).toContain("Sediba Express - STOCK REPORT");
+    expect(report).toContain("Already expired: $30.00");
+    expect(report).toContain("At risk in 7 days: $45.00");
+    expect(report).not.toContain("R30.00");
   });
 
   it("reports the counts and both values", () => {

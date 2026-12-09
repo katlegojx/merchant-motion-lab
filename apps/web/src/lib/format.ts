@@ -1,8 +1,16 @@
-import { daysUntil } from "@refiner/contract";
+import { daysUntil, formatMoney as formatMoneyIn } from "@refiner/contract";
 
 export type Tone = "danger" | "warn" | "soon" | "ok" | "muted";
 
 export type ExpiryBadge = { tone: Tone; label: string };
+
+/**
+ * The store's own money. Everything the UI shows as money goes through here,
+ * so a store that trades in dollars never sees a rand sign.
+ */
+export function formatMoney(value: number, currency: string): string {
+  return formatMoneyIn(value, currency);
+}
 
 /** The one place a shelf date becomes words, so every screen agrees. */
 export function describeExpiry(expiry: string, now: Date): ExpiryBadge {

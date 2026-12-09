@@ -6,6 +6,8 @@
  * "works on my machine, in this timezone, after midnight".
  */
 
+import { DEFAULT_CURRENCY } from "./tenant.js";
+
 export type ExpiryStatus = "expired" | "urgent" | "soon" | "ok" | "unknown";
 
 const MS_PER_DAY = 86_400_000;
@@ -89,13 +91,45 @@ export type ExpirySummary = {
   readonly atRiskValue: number;
 };
 
-/** Money to two decimals without touching the locale (reports must be stable). */
-export function money(value: number): string {
+/** Symbols for the currencies a shop is likely to pick. Unknown codes print
+ * as the code itself, so money never silently wears the wrong symbol. */
+const CURRENCY_SYMBOL: Record<string, string> = {
+  ZAR: "R",
+  USD: "$",
+  EUR: "€",
+  GBP: "£",
+  NGN: "₦",
+  KES: "KSh ",
+  BWP: "P",
+  NAD: "N$",
+  AUD: "A$",
+  CAD: "C$",
+  INR: "₹",
+};
+
+/**
+ * Money to two decimals without touching the locale (reports must be stable).
+ * The currency is the store's own ISO code.
+ */
+export function formatMoney(
+  value: number,
+  currency: string = DEFAULT_CURRENCY,
+): string {
   const rounded = Math.round((value + Number.EPSILON) * 100) / 100;
   const negative = rounded < 0;
   const [whole = "0", cents = "00"] = Math.abs(rounded).toFixed(2).split(".");
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-  return `${negative ? "-" : ""}R${grouped}.${cents}`;
+  const code = currency.trim().toUpperCase() || DEFAULT_CURRENCY;
+  const symbol = CURRENCY_SYMBOL[code] ?? `${code} `;
+  return `${negative ? "-" : ""}${symbol}${grouped}.${cents}`;
+}
+
+/** Older name for `formatMoney` with the default currency. */
+export function money(
+  value: number,
+  currency: string = DEFAULT_CURRENCY,
+): string {
+  return formatMoney(value, currency);
 }
 
 export function summarise(
@@ -151,6 +185,7 @@ export function buildReport(
   lines: readonly ReportLine[],
   now: Date = new Date(),
   storeName = "SEDIBA SPAR EXPRESS",
+  currency: string = DEFAULT_CURRENCY,
 ): string {
   const summary = summarise(lines, now);
   const dated = lines
@@ -173,8 +208,8 @@ export function buildReport(
     )}   <=7 DAYS: ${String(summary.soon)}   LOW STOCK: ${String(summary.lowStock)}`,
     "",
     "VALUE AT COST",
-    `Already expired: ${money(summary.expiredValue)}`,
-    `At risk in 7 days: ${money(summary.atRiskValue)}`,
+    `Already expired: ${formatMoney(summary.expiredValue, currency)}`,
+    `At risk in 7 days: ${formatMoney(summary.atRiskValue, currency)}`,
   ];
 
   const actNow =

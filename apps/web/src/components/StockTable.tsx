@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
-import { daysUntil, money } from "@refiner/contract";
+import { daysUntil } from "@refiner/contract";
 
 import type { Product } from "../data/types";
-import { describeExpiry, shortDate } from "../lib/format";
+import { describeExpiry, formatMoney, shortDate } from "../lib/format";
 
 type Props = {
   products: Product[];
   now: Date;
+  currency: string;
   canEdit: boolean;
   canDelete: boolean;
   onEdit: (product: Product) => void;
@@ -16,7 +17,7 @@ type Props = {
 type Filter = "all" | "expired" | "urgent" | "soon" | "low";
 type Sort = "expiry" | "qty" | "name";
 
-export function StockTable({ products, now, canEdit, canDelete, onEdit, onDelete }: Props) {
+export function StockTable({ products, now, currency, canEdit, canDelete, onEdit, onDelete }: Props) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("expiry");
@@ -113,7 +114,11 @@ export function StockTable({ products, now, canEdit, canDelete, onEdit, onDelete
                       <td>
                         <strong>{product.name}</strong>
                         <small>
-                          {[product.barcode, product.size, money(product.sell)]
+                          {[
+                            product.barcode,
+                            product.size,
+                            formatMoney(product.sell, currency),
+                          ]
                             .filter(Boolean)
                             .join(" · ")}
                         </small>
