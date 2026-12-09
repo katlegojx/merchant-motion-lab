@@ -22,6 +22,15 @@ type Props = {
 type Filter = "all" | "expired" | "urgent" | "soon" | "low";
 type Sort = "expiry" | "qty" | "name";
 
+/**
+ * A line may carry a small photo. It is optional data on the product, so it is
+ * read defensively and simply not drawn when it is absent.
+ */
+function photoOf(product: Product): string | null {
+  const value = (product as Product & { photo?: unknown }).photo;
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
 export function StockTable({ products, now, currency, canEdit, canDelete, onEdit, onDelete }: Props) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -118,9 +127,13 @@ export function StockTable({ products, now, currency, canEdit, canDelete, onEdit
               <tbody>
                 {visible.map((product) => {
                   const badge = describeExpiry(product.expiry, now);
+                  const photo = photoOf(product);
                   return (
                     <tr key={product.id}>
                       <td>
+                        {photo ? (
+                          <img className="row-photo" src={photo} alt="" />
+                        ) : null}
                         <strong>{product.name}</strong>
                         <small>
                           {[
@@ -150,8 +163,11 @@ export function StockTable({ products, now, currency, canEdit, canDelete, onEdit
                         </span>
                       </td>
                       <td>
-                        <span className={`pill pill--${badge.tone}`}>
-                          {badge.label}
+                        <span className="nowrap">
+                          <span className={`dot dot--${badge.tone}`} />{" "}
+                          <span className={`pill pill--${badge.tone}`}>
+                            {badge.label}
+                          </span>
                         </span>
                       </td>
                       {canEdit || canDelete ? (

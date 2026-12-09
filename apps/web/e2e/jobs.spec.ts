@@ -54,7 +54,8 @@ test("job: scan a barcode into the form", async ({ page }) => {
 
   await openDemo(page);
   await openTab(page, "Add");
-  await page.getByRole("button", { name: /Scan/ }).click();
+  // The scan action at the bottom of the form, where a thumb reaches it.
+  await page.getByRole("button", { name: "Scan a barcode" }).click();
   await page.getByRole("button", { name: "Start camera" }).click();
 
   await expect(page.locator(".form input").first()).toHaveValue(
@@ -132,6 +133,58 @@ test("job: build and copy the manager report", async ({ page }) => {
 
   await page.getByRole("button", { name: "Copy for WhatsApp" }).click();
   await expect(page.locator(".alert--ok")).toContainText("Copied to the clipboard.");
+});
+
+test("job: change the mode and scheme and see the colours change", async ({ page }) => {
+  await openDemo(page);
+  await openTab(page, "Settings");
+
+  const bodyColour = () =>
+    page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor);
+  const previewButton = () =>
+    page
+      .locator(".preview__btn")
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+
+  // The default follows the phone, which this browser reports as light.
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  const lightPage = await bodyColour();
+  const sparButton = await previewButton();
+  expect(sparButton).toBe("rgb(255, 204, 0)");
+
+  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const darkPage = await bodyColour();
+  expect(darkPage).not.toBe(lightPage);
+
+  await page.getByRole("button", { name: "Calm blue", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-scheme", "calm");
+  const calmButton = await previewButton();
+  expect(calmButton).toBe("rgb(156, 192, 255)");
+  expect(calmButton).not.toBe(sparButton);
+
+  // A scheme change must reach the real chrome, not only the preview. The
+  // background fades for 150ms, so poll until it settles.
+  await expect
+    .poll(async () =>
+      page
+        .locator(".nav__item.is-active")
+        .first()
+        .evaluate((el) => getComputedStyle(el).backgroundColor),
+    )
+    .toBe("rgb(156, 192, 255)");
+
+  await page.getByRole("button", { name: "Large", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-text", "large");
+
+  await page.getByRole("button", { name: "Compact", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
+
+  // The choices follow the person to a new screen load.
+  await page.reload();
+  await page.waitForSelector(".auth__card");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).toHaveAttribute("data-scheme", "calm");
 });
 
 test("job: invite a team member and change the role", async ({ page }) => {

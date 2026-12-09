@@ -1,9 +1,4 @@
-import {
-  daysUntil,
-  formatMoney as formatMoneyIn,
-  isInAttentionWindow,
-  shelfPolicy,
-} from "@refiner/contract";
+import { daysUntil, formatMoney as formatMoneyIn, shelfPolicy } from "@refiner/contract";
 
 export type Tone = "danger" | "warn" | "soon" | "ok" | "muted";
 
@@ -17,17 +12,19 @@ export function formatMoney(value: number, currency: string): string {
   return formatMoneyIn(value, currency);
 }
 
-/** The one place a shelf date becomes words, so every screen agrees. */
+/**
+ * The one place a shelf date becomes a colour and words, so the row dot, the
+ * dashboard figure and the freshness strip never disagree:
+ * red for today and tomorrow, amber for this week, green for fine.
+ */
 export function describeExpiry(expiry: string, now: Date): ExpiryBadge {
   const days = daysUntil(expiry, now);
   if (days === null) return { tone: "muted", label: "NO DATE" };
   if (days < 0) return { tone: "danger", label: `EXPIRED ${String(Math.abs(days))}D` };
   if (days === 0) return { tone: "danger", label: "TODAY" };
-  if (days <= shelfPolicy.urgentDays) {
+  if (days === 1) return { tone: "danger", label: "TOMORROW" };
+  if (days <= shelfPolicy.soonDays) {
     return { tone: "warn", label: `${String(days)}D LEFT` };
-  }
-  if (isInAttentionWindow(days)) {
-    return { tone: "soon", label: `${String(days)}D LEFT` };
   }
   return { tone: "ok", label: `${String(days)}D` };
 }

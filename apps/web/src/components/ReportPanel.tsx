@@ -9,9 +9,16 @@ type Props = {
   now: Date;
   storeName: string;
   currency: string;
+  address: string;
 };
 
-export function ReportPanel({ products, now, storeName, currency }: Props) {
+export function ReportPanel({
+  products,
+  now,
+  storeName,
+  currency,
+  address,
+}: Props) {
   const report = useMemo(
     () => buildReport(products, now, storeName, currency),
     [products, now, storeName, currency],
@@ -33,8 +40,8 @@ export function ReportPanel({ products, now, storeName, currency }: Props) {
       <section className="card">
         <header className="card__head">
           <h2>Manager report</h2>
-          <span className="muted">
-            generated from {products.length} lines
+          <span className="muted small">
+            {address ? `${address} · ` : ""}generated from {products.length} lines
           </span>
         </header>
         {products.length === 0 ? (

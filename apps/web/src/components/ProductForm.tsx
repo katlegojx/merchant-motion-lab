@@ -10,6 +10,7 @@ import { friendlyError } from "../lib/errors";
 import { findBarcodeDuplicate, mergeInput } from "../lib/duplicates";
 import { formatMoney, shortDate } from "../lib/format";
 import { BarcodeScanner } from "./BarcodeScanner";
+import { ScanIcon } from "./icons";
 
 type Props = {
   editing: Product | null;
@@ -199,7 +200,8 @@ export function ProductForm({
               onClick={() => setScanning((value) => !value)}
               aria-expanded={scanning}
             >
-              {scanning ? "Close" : "📷 Scan"}
+              <ScanIcon size={16} />
+              {scanning ? "Close" : "Scan"}
             </button>
           </div>
         </label>
@@ -326,6 +328,19 @@ export function ProductForm({
           {editing ? "Cancel edit" : "Clear"}
         </button>
       </div>
+
+      {/* The scan action sits at the bottom, where a thumb reaches it. */}
+      {!scanning ? (
+        <div className="scan-cta">
+          <button
+            className="btn btn--primary"
+            type="button"
+            onClick={() => setScanning(true)}
+          >
+            <ScanIcon size={18} /> Scan a barcode
+          </button>
+        </div>
+      ) : null}
     </form>
   );
 }

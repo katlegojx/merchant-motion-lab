@@ -1,0 +1,616 @@
+import { useState, type FormEvent } from "react";
+import { LATEST_SCHEMA_VERSION } from "@refiner/contract";
+
+import type { Product, Store } from "../data/types";
+import { changePassword, passwordMessage } from "../lib/password";
+import {
+  APP_NAME,
+  DENSITY_LABEL,
+  MODE_LABEL,
+  SCHEME_LABEL,
+  TEXT_SIZE_LABEL,
+  deviceName,
+  type Density,
+  type Mode,
+  type Scheme,
+  type Settings,
+  type TextSize,
+} from "../settings/settings";
+
+const APP_VERSION = "1.4.0";
+
+type Props = {
+  settings: Settings;
+  update: (change: (current: Settings) => Settings) => void;
+  uid: string;
+  mode: "firestore" | "local";
+  store: Store | null;
+  products: Product[];
+  onSignOut: () => Promise<void>;
+};
+
+function Choice<T extends string>({
+  value,
+  current,
+  label,
+  onPick,
+}: {
+  value: T;
+  current: T;
+  label: string;
+  onPick: (value: T) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={value === current ? "choice is-on" : "choice"}
+      aria-pressed={value === current}
+      onClick={() => onPick(value)}
+    >
+      {label}
+    </button>
+  );
+}
+
+function Switch({
+  on,
+  onLabel,
+  offLabel,
+  onToggle,
+  label,
+}: {
+  on: boolean;
+  onLabel: string;
+  offLabel: string;
+  onToggle: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      className={on ? "switch is-on" : "switch"}
+      onClick={onToggle}
+    >
+      {on ? onLabel : offLabel}
+    </button>
+  );
+}
+
+export function SettingsPanel({
+  settings,
+  update,
+  uid,
+  mode,
+  store,
+  products,
+  onSignOut,
+}: Props) {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordOk, setPasswordOk] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+
+  const appearance = settings.appearance;
+  const notifications = settings.notifications;
+  const shop = settings.shop;
+
+  const setAppearance = <K extends keyof Settings["appearance"]>(
+    key: K,
+    value: Settings["appearance"][K],
+  ) =>
+    update((now) => ({
+      ...now,
+      appearance: { ...now.appearance, [key]: value },
+    }));
+
+  async function submitPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPasswordOk(null);
+    setPasswordError(null);
+
+    if (next.length < 6) {
+      setPasswordError("Use at least six characters for the new password.");
+      return;
+    }
+    if (next !== confirm) {
+      setPasswordError("The two new passwords do not match.");
+      return;
+    }
+
+    setPasswordBusy(true);
+    try {
+      await changePassword(current, next);
+      setPasswordOk("Password changed. Use the new one next time you sign in.");
+      setCurrent("");
+      setNext("");
+      setConfirm("");
+    } catch (caught) {
+      setPasswordError(passwordMessage(caught));
+    } finally {
+      setPasswordBusy(false);
+    }
+  }
+
+  function exportData() {
+    const payload = {
+      app: APP_NAME,
+      exportedAt: new Date().toISOString(),
+      schemaVersion: LATEST_SCHEMA_VERSION,
+      store: store ? { id: store.id, name: store.name, currency: store.currency } : null,
+      settings,
+      products,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    const slug =
+      (shop.name || store?.name || "merchant")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "merchant";
+    anchor.download = `${slug}-export-${new Date().toISOString().slice(0, 10)}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <div className="settings stack">
+      {/* ---------------------------------------------------- appearance */}
+      <section className="card group">
+        <header className="group__head">
+          <h2>Appearance</h2>
+          <p className="note">
+            Your choices save on this device and on your account. Every screen
+            changes the moment you pick one.
+          </p>
+        </header>
+
+        <div className="preview">
+          <span className="preview__label">Live preview</span>
+          <div className="preview__card">
+            <div>
+              <b>Clover Full Cream Milk</b>
+              <small>1L · 2 days left</small>
+            </div>
+            <span className="preview__btn">Action</span>
+          </div>
+        </div>
+
+        <div className="rows">
+          <div className="row">
+            <div className="row__label">
+              <b>Mode</b>
+              <small>Light, dark, or the same as your phone.</small>
+            </div>
+            <div className="choices">
+              {(Object.keys(MODE_LABEL) as Mode[]).map((value) => (
+                <Choice
+                  key={value}
+                  value={value}
+                  current={appearance.mode}
+                  label={MODE_LABEL[value]}
+                  onPick={(picked) => setAppearance("mode", picked)}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="row">
+            <div className="row__label">
+              <b>Scheme</b>
+              <small>Each scheme has a light set and a dark set.</small>
+            </div>
+            <div className="choices">
+              {(Object.keys(SCHEME_LABEL) as Scheme[]).map((value) => (
+                <Choice
+                  key={value}
+                  value={value}
+                  current={appearance.scheme}
+                  label={SCHEME_LABEL[value]}
+                  onPick={(picked) => setAppearance("scheme", picked)}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="row">
+            <div className="row__label">
+              <b>Text size</b>
+              <small>Bigger words on every screen.</small>
+            </div>
+            <div className="choices">
+              {(Object.keys(TEXT_SIZE_LABEL) as TextSize[]).map((value) => (
+                <Choice
+                  key={value}
+                  value={value}
+                  current={appearance.textSize}
+                  label={TEXT_SIZE_LABEL[value]}
+                  onPick={(picked) => setAppearance("textSize", picked)}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="row">
+            <div className="row__label">
+              <b>Row density</b>
+              <small>Compact fits more lines on the screen.</small>
+            </div>
+            <div className="choices">
+              {(Object.keys(DENSITY_LABEL) as Density[]).map((value) => (
+                <Choice
+                  key={value}
+                  value={value}
+                  current={appearance.density}
+                  label={DENSITY_LABEL[value]}
+                  onPick={(picked) => setAppearance("density", picked)}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="row">
+            <div className="row__label">
+              <b>Photos on rows</b>
+              <small>Show a product photo when the line has one.</small>
+            </div>
+            <Switch
+              label="Photos on rows"
+              on={appearance.photos}
+              onLabel="On"
+              offLabel="Off"
+              onToggle={() => setAppearance("photos", !appearance.photos)}
+            />
+          </div>
+
+          <div className="row">
+            <div className="row__label">
+              <b>Freshness strip</b>
+              <small>One bar on the dashboard: red, amber and green counts.</small>
+            </div>
+            <Switch
+              label="Freshness strip on the dashboard"
+              on={appearance.freshnessStrip}
+              onLabel="On"
+              offLabel="Off"
+              onToggle={() =>
+                setAppearance("freshnessStrip", !appearance.freshnessStrip)
+              }
+            />
+          </div>
+
+          <div className="row">
+            <div className="row__label">
+              <b>Motion</b>
+              <small>Quiet movement only: panels slide in, lists settle.</small>
+            </div>
+            <Switch
+              label="Motion"
+              on={appearance.motion}
+              onLabel="On"
+              offLabel="Off"
+              onToggle={() => setAppearance("motion", !appearance.motion)}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------- notifications */}
+      <section className="card group">
+        <header className="group__head">
+          <h2>Notifications</h2>
+          <p className="note">
+            These choices are saved now. Reminders are not sent yet.
+          </p>
+        </header>
+
+        <div className="rows">
+          <div className="row">
+            <div className="row__label">
+              <b>Expiry warnings</b>
+              <small>A warning when a line comes close to its date.</small>
+            </div>
+            <Switch
+              label="Expiry warnings"
+              on={notifications.expiryWarnings}
+              onLabel="On"
+              offLabel="Off"
+              onToggle={() =>
+                update((now) => ({
+                  ...now,
+                  notifications: {
+                    ...now.notifications,
+                    expiryWarnings: !now.notifications.expiryWarnings,
+                  },
+                }))
+              }
+            />
+          </div>
+
+          <div className="row">
+            <div className="row__label">
+              <b>Daily reminder time</b>
+              <small>The time you want the shelf check.</small>
+            </div>
+            <input
+              type="time"
+              aria-label="Daily reminder time"
+              value={notifications.reminderTime}
+              onChange={(event) =>
+                update((now) => ({
+                  ...now,
+                  notifications: {
+                    ...now.notifications,
+                    reminderTime: event.target.value,
+                  },
+                }))
+              }
+            />
+          </div>
+
+          <div className="row">
+            <div className="row__label">
+              <b>Quiet hours</b>
+              <small>No reminders between these times.</small>
+            </div>
+            <div className="choices">
+              <input
+                type="time"
+                aria-label="Quiet hours from"
+                value={notifications.quietFrom}
+                onChange={(event) =>
+                  update((now) => ({
+                    ...now,
+                    notifications: {
+                      ...now.notifications,
+                      quietFrom: event.target.value,
+                    },
+                  }))
+                }
+              />
+              <input
+                type="time"
+                aria-label="Quiet hours to"
+                value={notifications.quietTo}
+                onChange={(event) =>
+                  update((now) => ({
+                    ...now,
+                    notifications: {
+                      ...now.notifications,
+                      quietTo: event.target.value,
+                    },
+                  }))
+                }
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* -------------------------------------------------------- account */}
+      <section className="card group">
+        <header className="group__head">
+          <h2>Account</h2>
+          <p className="note">You are on {deviceName()}. Signed in as {uid}.</p>
+        </header>
+
+        {mode === "firestore" ? (
+          <form className="rows" onSubmit={submitPassword}>
+            <div className="row">
+              <div className="row__label">
+                <b>Change password</b>
+                <small>Your current password, then the new one twice.</small>
+              </div>
+            </div>
+            <div className="row">
+              <label className="field grow">
+                <span>Current password</span>
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={current}
+                  onChange={(event) => setCurrent(event.target.value)}
+                />
+              </label>
+              <label className="field grow">
+                <span>New password</span>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={next}
+                  onChange={(event) => setNext(event.target.value)}
+                />
+              </label>
+              <label className="field grow">
+                <span>Repeat new password</span>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirm}
+                  onChange={(event) => setConfirm(event.target.value)}
+                />
+              </label>
+            </div>
+            {passwordError ? (
+              <p className="alert alert--error">{passwordError}</p>
+            ) : null}
+            {passwordOk ? <p className="alert alert--ok">{passwordOk}</p> : null}
+            <button
+              className="btn btn--primary"
+              type="submit"
+              disabled={passwordBusy}
+            >
+              {passwordBusy ? "Changing…" : "Change password"}
+            </button>
+          </form>
+        ) : (
+          <p className="alert alert--soft">
+            The local demo has no password. Sign in with a Firebase account to
+            change one here.
+          </p>
+        )}
+
+        <div className="row">
+          <div className="row__label">
+            <b>Sign out</b>
+            <small>Leave this device signed in? Signing out ends it here.</small>
+          </div>
+          <button
+            className="btn btn--ghost"
+            type="button"
+            onClick={() => void onSignOut()}
+          >
+            Sign out
+          </button>
+        </div>
+      </section>
+
+      {/* ----------------------------------------------------------- shop */}
+      <section className="card group">
+        <header className="group__head">
+          <h2>Shop</h2>
+          <p className="note">
+            These are the values the app uses now, not a copy of them.
+          </p>
+        </header>
+
+        <div className="rows">
+          <div className="row">
+            <label className="field grow">
+              <span>Shop name</span>
+              <input
+                value={shop.name}
+                placeholder={store?.name ?? "Sediba Express"}
+                maxLength={80}
+                onChange={(event) =>
+                  update((now) => ({
+                    ...now,
+                    shop: { ...now.shop, name: event.target.value },
+                  }))
+                }
+              />
+            </label>
+          </div>
+
+          <div className="row">
+            <label className="field">
+              <span>Money</span>
+              <input
+                value={shop.currency}
+                placeholder={store?.currency ?? "ZAR"}
+                maxLength={3}
+                size={4}
+                onChange={(event) =>
+                  update((now) => ({
+                    ...now,
+                    shop: {
+                      ...now.shop,
+                      currency: event.target.value.toUpperCase(),
+                    },
+                  }))
+                }
+              />
+            </label>
+            <label className="field grow">
+              <span>Address for receipts</span>
+              <input
+                value={shop.address}
+                placeholder="12 Main Road, Sediba"
+                maxLength={120}
+                onChange={(event) =>
+                  update((now) => ({
+                    ...now,
+                    shop: { ...now.shop, address: event.target.value },
+                  }))
+                }
+              />
+            </label>
+          </div>
+
+          <div className="row">
+            <label className="field">
+              <span>Low stock number</span>
+              <input
+                type="number"
+                min={0}
+                step={1}
+                value={shop.lowStockUnits}
+                onChange={(event) =>
+                  update((now) => ({
+                    ...now,
+                    shop: {
+                      ...now.shop,
+                      lowStockUnits: Number(event.target.value),
+                    },
+                  }))
+                }
+              />
+            </label>
+            <label className="field">
+              <span>Urgent days</span>
+              <input
+                type="number"
+                min={0}
+                step={1}
+                value={shop.urgentDays}
+                onChange={(event) =>
+                  update((now) => ({
+                    ...now,
+                    shop: {
+                      ...now.shop,
+                      urgentDays: Number(event.target.value),
+                    },
+                  }))
+                }
+              />
+            </label>
+          </div>
+
+          <div className="row">
+            <div className="row__label">
+              <b>Export data</b>
+              <small>Download every line and these settings as one file.</small>
+            </div>
+            <button className="btn btn--ghost" type="button" onClick={exportData}>
+              Export data
+            </button>
+          </div>
+
+          <div className="help">
+            <b>Help</b>
+            <span>
+              Add: scan or type the barcode, then fill in the name, quantity and
+              date. A barcode already on the shelf offers a merge.
+            </span>
+            <span>
+              Stock: search, filter and sort. Edit opens the line; Delete asks
+              first.
+            </span>
+            <span>
+              Report: copy the text for WhatsApp, or export the CSV.
+            </span>
+            <span>
+              Team: paste the person's account id to give them access, then pick
+              their role.
+            </span>
+          </div>
+
+          <div className="version">
+            <span>
+              {APP_NAME} · version {APP_VERSION}
+            </span>
+            <span>data generation {LATEST_SCHEMA_VERSION}</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

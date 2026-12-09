@@ -6,6 +6,7 @@ import {
 } from "firebase/auth";
 
 import { firebaseConfigured, getFirebase, useEmulators } from "../lib/firebase";
+import { APP_NAME } from "../settings/settings";
 import type { Session } from "../App";
 
 type Props = { onSession: (session: Session) => void };
@@ -84,9 +85,11 @@ export function AuthScreen({ onSession }: Props) {
     <main className="auth">
       <div className="auth__card">
         <div className="brand">
-          <span className="brand__mark">S</span>
+          <span className="brand__mark" aria-hidden="true">
+            M
+          </span>
           <div>
-            <h1>SEDIBA SPAR EXPRESS</h1>
+            <h1>{APP_NAME}</h1>
             <p>Stock &amp; expiry control</p>
           </div>
         </div>

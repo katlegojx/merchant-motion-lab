@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { signOut } from "firebase/auth";
 import {
   LATEST_SCHEMA_VERSION,
@@ -11,8 +11,18 @@ import {
 
 import { AuthScreen } from "./components/AuthScreen";
 import { Dashboard } from "./components/Dashboard";
+import { FreshnessStrip } from "./components/FreshnessStrip";
+import {
+  AddIcon,
+  DashboardIcon,
+  ReportIcon,
+  SettingsIcon,
+  StockIcon,
+  TeamIcon,
+} from "./components/icons";
 import { ProductForm } from "./components/ProductForm";
 import { ReportPanel } from "./components/ReportPanel";
+import { SettingsPanel } from "./components/SettingsPanel";
 import { StockTable } from "./components/StockTable";
 import { StoreSetup } from "./components/StoreSetup";
 import { TeamPanel } from "./components/TeamPanel";
@@ -27,6 +37,8 @@ import type {
 import { mergeInput } from "./lib/duplicates";
 import { friendlyError } from "./lib/errors";
 import { getFirebase } from "./lib/firebase";
+import { APP_NAME, applyShopPolicy } from "./settings/settings";
+import { useSettings } from "./settings/useSettings";
 
 export type Session = {
   uid: string;
@@ -34,14 +46,19 @@ export type Session = {
   mode: "firestore" | "local";
 };
 
-type Tab = "dashboard" | "stock" | "add" | "report" | "team";
+type Tab = "dashboard" | "stock" | "add" | "report" | "team" | "settings";
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: "dashboard", label: "Dashboard" },
-  { id: "stock", label: "Stock" },
-  { id: "add", label: "Add" },
-  { id: "report", label: "Report" },
-  { id: "team", label: "Team" },
+const TABS: {
+  id: Tab;
+  label: string;
+  Icon: (props: { size?: number }) => ReactElement;
+}[] = [
+  { id: "dashboard", label: "Dashboard", Icon: DashboardIcon },
+  { id: "stock", label: "Stock", Icon: StockIcon },
+  { id: "add", label: "Add", Icon: AddIcon },
+  { id: "report", label: "Report", Icon: ReportIcon },
+  { id: "team", label: "Team", Icon: TeamIcon },
+  { id: "settings", label: "Settings", Icon: SettingsIcon },
 ];
 
 export default function App() {
@@ -58,6 +75,12 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [now, setNow] = useState(() => new Date());
+
+  // The look and the shop numbers work before sign-in, from the device copy.
+  const { settings, update } = useSettings(session?.uid ?? null);
+  const shopName = settings.shop.name.trim() || store?.name || "Your shop";
+  const currency = settings.shop.currency.trim() || store?.currency || "ZAR";
+  const markLetter = (shopName.trim()[0] ?? "M").toUpperCase();
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
@@ -141,6 +164,11 @@ export default function App() {
     if (tab === "add" && !can(role, "writeStock")) setTab("dashboard");
     if (tab === "team" && !can(role, "manageTeam")) setTab("dashboard");
   }, [role, tab]);
+
+  // The shop's numbers are written into the live policy that every screen reads.
+  useEffect(() => {
+    applyShopPolicy(settings.shop);
+  }, [settings.shop]);
 
   useEffect(() => {
     if (!notice) return;
@@ -280,9 +308,12 @@ export default function App() {
     <div className="shell">
       <header className="topbar">
         <div className="brand brand--small">
-          <span className="brand__mark">S</span>
+          <span className="brand__mark" aria-hidden="true">
+            {markLetter}
+          </span>
           <div>
-            <h1>{store?.name ?? "SEDIBA SPAR EXPRESS"}</h1>
+            <span className="appname">{APP_NAME}</span>
+            <h1>{shopName}</h1>
             <p>
               {store
                 ? `${ROLE_LABEL[role ?? "staff"]} · ${products.length} lines`
@@ -332,14 +363,20 @@ export default function App() {
               type="button"
               className={tab === entry.id ? "nav__item is-active" : "nav__item"}
               aria-current={tab === entry.id ? "page" : undefined}
-              onClick={() => {
+              onClick={(event) => {
                 setTab(entry.id);
                 if (entry.id !== "add") setEditing(null);
                 // A message about the screen you left is noise on the next one.
                 setError(null);
                 setNotice(null);
+                // Six tabs do not fit a phone; keep the chosen one in view.
+                event.currentTarget.scrollIntoView({
+                  inline: "center",
+                  block: "nearest",
+                });
               }}
             >
+              <entry.Icon />
               {entry.label}
             </button>
           ))}
@@ -377,23 +414,28 @@ export default function App() {
         {store && role !== null ? (
           <>
             {tab === "dashboard" ? (
-              <Dashboard
-                products={products}
-                now={now}
-                currency={store.currency}
-                canEdit={can(role, "writeStock")}
-                onEdit={(product) => {
-                  setEditing(product);
-                  setTab("add");
-                }}
-              />
+              <>
+                {settings.appearance.freshnessStrip ? (
+                  <FreshnessStrip products={products} now={now} />
+                ) : null}
+                <Dashboard
+                  products={products}
+                  now={now}
+                  currency={currency}
+                  canEdit={can(role, "writeStock")}
+                  onEdit={(product) => {
+                    setEditing(product);
+                    setTab("add");
+                  }}
+                />
+              </>
             ) : null}
 
             {tab === "stock" ? (
               <StockTable
                 products={products}
                 now={now}
-                currency={store.currency}
+                currency={currency}
                 canEdit={can(role, "writeStock")}
                 canDelete={can(role, "deleteStock")}
                 onEdit={(product) => {
@@ -408,7 +450,7 @@ export default function App() {
               <ProductForm
                 editing={editing}
                 products={products}
-                currency={store.currency}
+                currency={currency}
                 onSubmit={saveProduct}
                 onMerge={mergeProduct}
                 onCancel={() => {
@@ -422,8 +464,9 @@ export default function App() {
               <ReportPanel
                 products={products}
                 now={now}
-                storeName={store.name}
-                currency={store.currency}
+                storeName={shopName}
+                currency={currency}
+                address={settings.shop.address}
               />
             ) : null}
 
@@ -436,6 +479,18 @@ export default function App() {
                 onAdd={addMember}
                 onRole={changeMemberRole}
                 onRemove={removeMember}
+              />
+            ) : null}
+
+            {tab === "settings" ? (
+              <SettingsPanel
+                settings={settings}
+                update={update}
+                uid={session.uid}
+                mode={session.mode}
+                store={store}
+                products={products}
+                onSignOut={endSession}
               />
             ) : null}
           </>
