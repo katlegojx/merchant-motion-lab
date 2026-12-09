@@ -16,6 +16,8 @@ type Props = {
   editing: Product | null;
   products: readonly Product[];
   currency: string;
+  /** A fresh shop with nothing on the shelf yet. */
+  firstRun?: boolean;
   onSubmit: (input: ProductInput) => Promise<void>;
   onMerge: (existing: Product, input: ProductInput) => Promise<void>;
   onCancel: () => void;
@@ -66,6 +68,7 @@ export function ProductForm({
   editing,
   products,
   currency,
+  firstRun = false,
   onSubmit,
   onMerge,
   onCancel,
@@ -182,6 +185,13 @@ export function ProductForm({
           <span className="muted small">scan, then confirm the details</span>
         )}
       </header>
+
+      {firstRun && !editing ? (
+        <p className="alert alert--soft">
+          Add your first line. Scan the barcode or type the digits, then give the
+          name and the date. Those are the only two fields you must fill in.
+        </p>
+      ) : null}
 
       <div className="field-grid">
         <label className="field">

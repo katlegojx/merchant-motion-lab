@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { LATEST_SCHEMA_VERSION } from "@refiner/contract";
 
+import { LESSONS } from "../content/lessons";
 import type { Product, Store } from "../data/types";
 import { changePassword, passwordMessage } from "../lib/password";
 import {
@@ -337,6 +338,28 @@ export function SettingsPanel({
 
           <div className="row">
             <div className="row__label">
+              <b>Tips</b>
+              <small>One short card on Today, built from your own shelf.</small>
+            </div>
+            <Switch
+              label="Tips"
+              on={notifications.tips}
+              onLabel="On"
+              offLabel="Off"
+              onToggle={() =>
+                update((now) => ({
+                  ...now,
+                  notifications: {
+                    ...now.notifications,
+                    tips: !now.notifications.tips,
+                  },
+                }))
+              }
+            />
+          </div>
+
+          <div className="row">
+            <div className="row__label">
               <b>Daily reminder time</b>
               <small>The time you want the shelf check.</small>
             </div>
@@ -393,6 +416,56 @@ export function SettingsPanel({
             </div>
           </div>
         </div>
+      </section>
+
+      {/* ----------------------------------------------------------- learn */}
+      <section className="card group">
+        <header className="group__head">
+          <h2>Learn</h2>
+          <p className="note">
+            One lesson on Today. A new one every three hours, and none twice in
+            the same day.
+          </p>
+        </header>
+
+        <div className="rows">
+          <div className="row">
+            <div className="row__label">
+              <b>Lessons</b>
+              <small>
+                {LESSONS.length} lessons in the file. Off hides the card and
+                stops the day's slots.
+              </small>
+            </div>
+            <Switch
+              label="Lessons"
+              on={settings.learn.enabled}
+              onLabel="On"
+              offLabel="Off"
+              onToggle={() =>
+                update((now) => ({
+                  ...now,
+                  learn: { ...now.learn, enabled: !now.learn.enabled },
+                }))
+              }
+            />
+          </div>
+        </div>
+
+        <details className="learn-list">
+          <summary>List all {LESSONS.length} lessons</summary>
+          <ul>
+            {LESSONS.map((entry) => (
+              <li key={entry.id}>
+                <b>{entry.title}</b>
+                <small>
+                  {entry.theme} · {entry.where}
+                </small>
+                <p>{entry.lesson}</p>
+              </li>
+            ))}
+          </ul>
+        </details>
       </section>
 
       {/* -------------------------------------------------------- account */}

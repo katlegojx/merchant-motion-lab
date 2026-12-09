@@ -4,11 +4,7 @@ import type { Product } from "../data/types";
 
 type Props = { products: Product[]; now: Date };
 
-/**
- * One bar, three colours, three counts. The colours are the same variables the
- * stock row dot and the dashboard figure use, so the shelf reads at a glance.
- */
-export function FreshnessStrip({ products, now }: Props) {
+function counts(products: readonly Product[], now: Date) {
   let red = 0;
   let amber = 0;
   let green = 0;
@@ -20,60 +16,48 @@ export function FreshnessStrip({ products, now }: Props) {
     else green += 1;
   }
 
-  const total = products.length;
+  return { red, amber, green, total: products.length };
+}
+
+/**
+ * One bar, three colours, three counts. The colours are the same variables the
+ * stock row dot and the Today figures use, so the shelf reads at a glance.
+ * It sits inside the Today status strip; it is not a card of its own.
+ */
+export function FreshnessBar({ products, now }: Props) {
+  const { red, amber, green, total } = counts(products, now);
 
   return (
-    <section className="card" aria-label="Freshness strip">
-      <header className="card__head">
-        <h2>Freshness</h2>
-        <span className="muted small">
-          {total} {total === 1 ? "line" : "lines"} on the shelf
+    <div className="strip">
+      <div
+        className="strip__bar"
+        role="img"
+        aria-label={`${red} to act on now, ${amber} due this week, ${green} fine`}
+      >
+        {red > 0 ? (
+          <span className="strip__seg strip__seg--danger" style={{ flexGrow: red }} />
+        ) : null}
+        {amber > 0 ? (
+          <span className="strip__seg strip__seg--warn" style={{ flexGrow: amber }} />
+        ) : null}
+        {green > 0 ? (
+          <span className="strip__seg strip__seg--ok" style={{ flexGrow: green }} />
+        ) : null}
+      </div>
+      <div className="strip__legend">
+        <span className="strip__key">
+          <span className="dot dot--danger" /> Now or tomorrow <b>{red}</b>
         </span>
-      </header>
-
-      {total === 0 ? (
-        <p className="empty">
-          The shelf is empty. Open Add and put your first line on it.
-        </p>
-      ) : (
-        <div className="strip">
-          <div
-            className="strip__bar"
-            role="img"
-            aria-label={`${red} to act on now, ${amber} due this week, ${green} fine`}
-          >
-            {red > 0 ? (
-              <span
-                className="strip__seg strip__seg--danger"
-                style={{ flexGrow: red }}
-              />
-            ) : null}
-            {amber > 0 ? (
-              <span
-                className="strip__seg strip__seg--warn"
-                style={{ flexGrow: amber }}
-              />
-            ) : null}
-            {green > 0 ? (
-              <span
-                className="strip__seg strip__seg--ok"
-                style={{ flexGrow: green }}
-              />
-            ) : null}
-          </div>
-          <div className="strip__legend">
-            <span className="strip__key">
-              <span className="dot dot--danger" /> Now or tomorrow <b>{red}</b>
-            </span>
-            <span className="strip__key">
-              <span className="dot dot--warn" /> This week <b>{amber}</b>
-            </span>
-            <span className="strip__key">
-              <span className="dot dot--ok" /> Fine <b>{green}</b>
-            </span>
-          </div>
-        </div>
-      )}
-    </section>
+        <span className="strip__key">
+          <span className="dot dot--warn" /> This week <b>{amber}</b>
+        </span>
+        <span className="strip__key">
+          <span className="dot dot--ok" /> Fine <b>{green}</b>
+        </span>
+        <span className="strip__key">
+          <b>{total}</b> lines
+        </span>
+      </div>
+    </div>
   );
 }

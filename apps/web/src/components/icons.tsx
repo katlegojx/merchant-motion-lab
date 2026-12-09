@@ -10,6 +10,16 @@ function base(size: number): { width: number; height: number; viewBox: string } 
   return { width: size, height: size, viewBox: "0 0 24 24" };
 }
 
+export function TodayIcon({ size = 20 }: IconProps): ReactElement {
+  return (
+    <svg {...base(size)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="17" rx="3" />
+      <path d="M8 2.5v3M16 2.5v3M3 9h18" />
+      <path d="m8 14 2 2 4-4" />
+    </svg>
+  );
+}
+
 export function DashboardIcon({ size = 20 }: IconProps): ReactElement {
   return (
     <svg {...base(size)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

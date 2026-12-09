@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   daysUntil,
   isInAttentionWindow,
@@ -17,6 +17,8 @@ type Props = {
   canDelete: boolean;
   onEdit: (product: Product) => void;
   onDelete: (product: Product) => void;
+  /** A filter chosen elsewhere (Today's "See all"), stamped so a repeat works. */
+  preset?: { filter: Filter; at: number } | null;
 };
 
 type Filter = "all" | "expired" | "urgent" | "soon" | "low";
@@ -31,10 +33,24 @@ function photoOf(product: Product): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
-export function StockTable({ products, now, currency, canEdit, canDelete, onEdit, onDelete }: Props) {
+export function StockTable({
+  products,
+  now,
+  currency,
+  canEdit,
+  canDelete,
+  onEdit,
+  onDelete,
+  preset,
+}: Props) {
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>(preset?.filter ?? "all");
   const [sort, setSort] = useState<Sort>("expiry");
+
+  // Today's "See all" opens the list already filtered to what needs work.
+  useEffect(() => {
+    if (preset) setFilter(preset.filter);
+  }, [preset]);
 
   const visible = useMemo(() => {
     const needle = search.trim().toLowerCase();

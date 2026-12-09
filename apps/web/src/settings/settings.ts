@@ -27,6 +27,13 @@ export type Notifications = {
   reminderTime: string;
   quietFrom: string;
   quietTo: string;
+  /** The one tip card on Today. */
+  tips: boolean;
+};
+
+export type Learn = {
+  /** The lesson card on Today, and the day's slots. */
+  enabled: boolean;
 };
 
 export type ShopSettings = {
@@ -41,6 +48,7 @@ export type ShopSettings = {
 export type Settings = {
   appearance: Appearance;
   notifications: Notifications;
+  learn: Learn;
   shop: ShopSettings;
 };
 
@@ -83,6 +91,10 @@ export const DEFAULT_SETTINGS: Settings = {
     reminderTime: "07:30",
     quietFrom: "20:00",
     quietTo: "06:30",
+    tips: true,
+  },
+  learn: {
+    enabled: true,
   },
   shop: {
     name: "",
@@ -125,6 +137,7 @@ export function readSettings(raw: unknown): Settings {
   const source = (raw ?? {}) as Partial<Settings>;
   const appearance = (source.appearance ?? {}) as Partial<Appearance>;
   const notifications = (source.notifications ?? {}) as Partial<Notifications>;
+  const learn = (source.learn ?? {}) as Partial<Learn>;
   const shop = (source.shop ?? {}) as Partial<ShopSettings>;
   const base = DEFAULT_SETTINGS;
 
@@ -164,6 +177,10 @@ export function readSettings(raw: unknown): Settings {
       ),
       quietFrom: timeOr(notifications.quietFrom, base.notifications.quietFrom),
       quietTo: timeOr(notifications.quietTo, base.notifications.quietTo),
+      tips: flag(notifications.tips, base.notifications.tips),
+    },
+    learn: {
+      enabled: flag(learn.enabled, base.learn.enabled),
     },
     shop: {
       name: text(shop.name, base.shop.name),

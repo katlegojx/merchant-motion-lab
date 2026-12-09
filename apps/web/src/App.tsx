@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactElement } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { signOut } from "firebase/auth";
 import {
   LATEST_SCHEMA_VERSION,
@@ -10,15 +10,15 @@ import {
 } from "@refiner/contract";
 
 import { AuthScreen } from "./components/AuthScreen";
-import { Dashboard } from "./components/Dashboard";
-import { FreshnessStrip } from "./components/FreshnessStrip";
+import { LessonCard } from "./components/LessonCard";
+import { OfflineStrip } from "./components/OfflineStrip";
 import {
   AddIcon,
-  DashboardIcon,
   ReportIcon,
   SettingsIcon,
   StockIcon,
   TeamIcon,
+  TodayIcon,
 } from "./components/icons";
 import { ProductForm } from "./components/ProductForm";
 import { ReportPanel } from "./components/ReportPanel";
@@ -26,19 +26,35 @@ import { SettingsPanel } from "./components/SettingsPanel";
 import { StockTable } from "./components/StockTable";
 import { StoreSetup } from "./components/StoreSetup";
 import { TeamPanel } from "./components/TeamPanel";
+import { TipCard } from "./components/TipCard";
+import { TodayPanel } from "./components/TodayPanel";
+import { UndoBar } from "./components/UndoBar";
+import {
+  loadDismissed,
+  loadSeen,
+  pickTip,
+  saveDismissed,
+  saveSeen,
+  tipCandidates,
+  type Tip,
+} from "./content/tips";
+import type { LessonTarget } from "./content/lessons";
 import { createFirestoreRepository } from "./data/firestore";
 import { createLocalRepository } from "./data/local";
-import type {
-  Member,
-  Product,
-  ShopRepository,
-  Store,
-} from "./data/types";
+import type { Member, Product, ShopRepository, Store } from "./data/types";
 import { mergeInput } from "./lib/duplicates";
 import { friendlyError } from "./lib/errors";
 import { getFirebase } from "./lib/firebase";
 import { APP_NAME, applyShopPolicy } from "./settings/settings";
 import { useSettings } from "./settings/useSettings";
+import {
+  buildTodayTasks,
+  loadDone,
+  saveDone,
+  tasksToShow,
+  todayKey,
+  type TodayTask,
+} from "./today/tasks";
 
 export type Session = {
   uid: string;
@@ -46,20 +62,26 @@ export type Session = {
   mode: "firestore" | "local";
 };
 
-type Tab = "dashboard" | "stock" | "add" | "report" | "team" | "settings";
+type Tab = "today" | "stock" | "add" | "report" | "team" | "settings";
 
 const TABS: {
   id: Tab;
   label: string;
   Icon: (props: { size?: number }) => ReactElement;
 }[] = [
-  { id: "dashboard", label: "Dashboard", Icon: DashboardIcon },
+  { id: "today", label: "Today", Icon: TodayIcon },
   { id: "stock", label: "Stock", Icon: StockIcon },
   { id: "add", label: "Add", Icon: AddIcon },
   { id: "report", label: "Report", Icon: ReportIcon },
   { id: "team", label: "Team", Icon: TeamIcon },
   { id: "settings", label: "Settings", Icon: SettingsIcon },
 ];
+
+type StockFilter = "all" | "expired" | "urgent" | "soon" | "low";
+
+type PendingUndo = { message: string; run: () => Promise<void> };
+
+const UNDO_MS = 5000;
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -68,13 +90,35 @@ export default function App() {
   const [store, setStore] = useState<Store | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  // True once the shelf has answered once, so an empty first render is not
+  // mistaken for an empty shop (the tip rules read the shelf).
+  const [productsLoaded, setProductsLoaded] = useState(false);
 
-  const [tab, setTab] = useState<Tab>("dashboard");
+  const [tab, setTab] = useState<Tab>("today");
   const [editing, setEditing] = useState<Product | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [now, setNow] = useState(() => new Date());
+
+  const [undo, setUndo] = useState<PendingUndo | null>(null);
+  const [doneTasks, setDoneTasks] = useState<string[]>([]);
+  const [stockPreset, setStockPreset] = useState<{
+    filter: StockFilter;
+    at: number;
+  } | null>(null);
+  const [firstRun, setFirstRun] = useState(false);
+
+  const [offline, setOffline] = useState(
+    typeof navigator !== "undefined" ? !navigator.onLine : false,
+  );
+  // The events are the truth, not navigator.onLine: a browser can keep
+  // onLine true while the network is cut, and then writes would not be counted.
+  const offlineRef = useRef(offline);
+  const [pendingChanges, setPendingChanges] = useState(0);
+
+  const [tip, setTip] = useState<Tip | null>(null);
+  const tipChosen = useRef(false);
 
   // The look and the shop numbers work before sign-in, from the device copy.
   const { settings, update } = useSettings(session?.uid ?? null);
@@ -135,6 +179,7 @@ export default function App() {
     }
 
     setEditing(null);
+    setProductsLoaded(false);
     const offStore = repository.watchStore(storeId, setStore, (caught) =>
       setError(friendlyError(caught)),
     );
@@ -145,7 +190,10 @@ export default function App() {
     );
     const offProducts = repository.watchProducts(
       storeId,
-      setProducts,
+      (list) => {
+        setProducts(list);
+        setProductsLoaded(true);
+      },
       (caught) => setError(friendlyError(caught)),
     );
 
@@ -159,10 +207,13 @@ export default function App() {
   const role = store && session ? roleFor(store, session.uid, members) : null;
 
   // A role change (or a removal) must not leave someone on a screen they can
-  // no longer act on.
+  // no longer act on. While the role is still unknown (null) the panels are not
+  // drawn at all, so a fresh store must not be bounced off Add before its owner
+  // role arrives.
   useEffect(() => {
-    if (tab === "add" && !can(role, "writeStock")) setTab("dashboard");
-    if (tab === "team" && !can(role, "manageTeam")) setTab("dashboard");
+    if (!role) return;
+    if (tab === "add" && !can(role, "writeStock")) setTab("today");
+    if (tab === "team" && !can(role, "manageTeam")) setTab("today");
   }, [role, tab]);
 
   // The shop's numbers are written into the live policy that every screen reads.
@@ -176,17 +227,116 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
+  /* --------------------------------------------------- today's ticks */
+
+  useEffect(() => {
+    if (!session) {
+      setDoneTasks([]);
+      return;
+    }
+    setDoneTasks(loadDone(session.uid, now));
+  }, [session, now]);
+
+  const day = todayKey(now);
+
+  useEffect(() => {
+    if (!session) return;
+    // A new day starts with a clean list.
+    setDoneTasks(loadDone(session.uid, now));
+    tipChosen.current = false;
+    setTip(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, day]);
+
+  /* -------------------------------------------------------- the tip */
+
+  useEffect(() => {
+    if (!session || tipChosen.current) return;
+    if (!settings.notifications.tips) return;
+    if (stores === null || !productsLoaded) return;
+
+    tipChosen.current = true;
+    const dismissed = loadDismissed(session.uid);
+    const seen = loadSeen(session.uid, day);
+    const found = pickTip(tipCandidates(products, now), dismissed, seen);
+    if (found) {
+      saveSeen(session.uid, day, [...seen, found.id]);
+      setTip(found);
+    }
+  }, [session, settings.notifications.tips, stores, productsLoaded, products, now, day]);
+
+  /* ------------------------------------------------------- offline */
+
+  useEffect(() => {
+    const goOffline = () => {
+      offlineRef.current = true;
+      setOffline(true);
+    };
+    const goOnline = () => {
+      offlineRef.current = false;
+      setOffline(false);
+      setPendingChanges((count) => {
+        if (count > 0) {
+          setNotice(
+            count === 1
+              ? "Back online. Your change is saved."
+              : `Back online. Your ${String(count)} changes are saved.`,
+          );
+        }
+        return 0;
+      });
+    };
+
+    window.addEventListener("offline", goOffline);
+    window.addEventListener("online", goOnline);
+    return () => {
+      window.removeEventListener("offline", goOffline);
+      window.removeEventListener("online", goOnline);
+    };
+  }, []);
+
+  /** Every write goes through here so the strip can count while offline. */
+  function noteChange(): void {
+    if (offlineRef.current) setPendingChanges((count) => count + 1);
+  }
+
+  /* ----------------------------------------------------- undo timer */
+
+  useEffect(() => {
+    if (!undo) return;
+    const timer = window.setTimeout(() => setUndo(null), UNDO_MS);
+    return () => window.clearTimeout(timer);
+  }, [undo]);
+
+  async function runUndo() {
+    if (!undo) return;
+    const action = undo;
+    setUndo(null);
+    try {
+      await action.run();
+      setNotice("Put back exactly as it was.");
+    } catch (caught) {
+      setError(friendlyError(caught));
+    }
+  }
+
   /* ---------------------------------------------------------- actions */
 
-  async function createStore(name: string) {
+  async function createStore(name: string, money: string) {
     if (!repository || !session) return;
     setCreating(true);
     setError(null);
     try {
       const created = await repository.createStore(session.uid, name);
+      update((current) => ({
+        ...current,
+        shop: { ...current.shop, name, currency: money },
+      }));
       setStores((current) => [...(current ?? []), created]);
       setStoreId(created.id);
-      setTab("dashboard");
+      setFirstRun(true);
+      // Three taps to the useful screen: name, money, this button.
+      setTab("add");
     } catch (caught) {
       setError(friendlyError(caught));
     } finally {
@@ -198,10 +348,18 @@ export default function App() {
     if (!repository || !session || !storeId) return;
 
     if (editing) {
-      await repository.updateProduct(storeId, editing, input);
-      setNotice(`Updated ${input.name.trim()}.`);
+      const before = editing;
+      await repository.updateProduct(storeId, before, input);
+      noteChange();
+      setNotice(null);
+      setUndo({
+        message: `Updated ${input.name.trim()}.`,
+        run: () => repository.restoreProduct(storeId, before),
+      });
     } else {
       await repository.createProduct(storeId, session.uid, input);
+      noteChange();
+      setFirstRun(false);
       setNotice(`Added ${input.name.trim()}.`);
     }
 
@@ -217,19 +375,27 @@ export default function App() {
     if (!repository || !storeId) throw new Error("No store is open.");
     const merged = mergeInput(existing, input);
     await repository.updateProduct(storeId, existing, merged);
-    setNotice(
-      `Merged ${String(merged.qty - existing.qty)} into ${existing.name} (${String(merged.qty)} in stock).`,
-    );
+    noteChange();
+    setNotice(null);
+    setUndo({
+      message: `Merged ${String(merged.qty - existing.qty)} into ${existing.name} (${String(merged.qty)} in stock).`,
+      run: () => repository.restoreProduct(storeId, existing),
+    });
     setEditing(null);
     setTab("stock");
   }
 
+  /** Deleting is undoable, so it happens at once; the bar offers the way back. */
   async function removeProduct(product: Product) {
     if (!repository || !storeId) return;
-    if (!window.confirm(`Delete "${product.name}" from stock?`)) return;
     try {
       await repository.removeProduct(storeId, product);
-      setNotice(`Deleted ${product.name}.`);
+      noteChange();
+      setNotice(null);
+      setUndo({
+        message: `Deleted ${product.name}.`,
+        run: () => repository.restoreProduct(storeId, product),
+      });
     } catch (caught) {
       setError(friendlyError(caught));
     }
@@ -238,29 +404,50 @@ export default function App() {
   async function addMember(uid: string, memberRole: MemberRole) {
     if (!repository || !storeId || !session) return;
     await repository.addMember(storeId, uid, memberRole, session.uid);
+    noteChange();
     setNotice(`Added ${uid} as ${memberRole}.`);
   }
 
   async function changeMemberRole(member: Member, memberRole: MemberRole) {
-    if (!repository || !storeId) return;
-    try {
-      await repository.setMemberRole(storeId, member, memberRole);
-      setNotice(`${member.uid} is now ${memberRole}.`);
-    } catch (caught) {
-      // The team panel puts a plain sentence under the list; no second copy here.
-      throw caught;
-    }
+    if (!repository || !storeId) throw new Error("No store is open.");
+    await repository.setMemberRole(storeId, member, memberRole);
+    noteChange();
+    setNotice(`${member.uid} is now ${memberRole}.`);
   }
 
   async function removeMember(member: Member) {
-    if (!repository || !storeId) return;
-    if (!window.confirm(`Remove ${member.uid} from this store?`)) return;
-    try {
-      await repository.removeMember(storeId, member);
-      setNotice(`Removed ${member.uid}.`);
-    } catch (caught) {
-      throw caught;
-    }
+    if (!repository || !storeId) throw new Error("No store is open.");
+    await repository.removeMember(storeId, member);
+    noteChange();
+    setNotice(null);
+    setUndo({
+      message: `Removed ${member.uid}.`,
+      run: () => repository.restoreMember(storeId, member),
+    });
+  }
+
+  function tickTask(task: TodayTask) {
+    if (!session) return;
+    setDoneTasks((current) => {
+      const next = current.includes(task.id)
+        ? current.filter((id) => id !== task.id)
+        : [...current, task.id];
+      saveDone(session.uid, now, next);
+      return next;
+    });
+  }
+
+  function actOnTask(task: TodayTask) {
+    const product = products.find((entry) => entry.id === task.productId);
+    if (!product) return;
+    setEditing(product);
+    setTab("add");
+  }
+
+  function openWhere(where: LessonTarget) {
+    if (where === "stock") setStockPreset({ filter: "soon", at: Date.now() });
+    setTab(where);
+    if (where !== "add") setEditing(null);
   }
 
   async function endSession() {
@@ -276,11 +463,15 @@ export default function App() {
     setStoreId(null);
     setStore(null);
     setMembers([]);
-    setProducts([]);
-    setEditing(null);
-    setTab("dashboard");
+          setProducts([]);
+      setProductsLoaded(false);
+      setEditing(null);
+      setTab("today");
     setNotice(null);
     setError(null);
+    setUndo(null);
+    setDoneTasks([]);
+    setTip(null);
   }
 
   /* ----------------------------------------------------------- render */
@@ -290,7 +481,7 @@ export default function App() {
       <AuthScreen
         onSession={(next) => {
           setSession(next);
-          setTab("dashboard");
+          setTab("today");
         }}
       />
     );
@@ -303,6 +494,8 @@ export default function App() {
   });
 
   const noStoresYet = stores !== null && stores.length === 0;
+  const tasks = buildTodayTasks(products, now);
+  const shownTasks = tasksToShow(tasks, doneTasks);
 
   return (
     <div className="shell">
@@ -354,6 +547,12 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      <OfflineStrip
+        offline={offline}
+        pending={pendingChanges}
+        mode={session.mode}
+      />
 
       {!noStoresYet ? (
         <nav className="nav" aria-label="Sections">
@@ -413,22 +612,49 @@ export default function App() {
 
         {store && role !== null ? (
           <>
-            {tab === "dashboard" ? (
-              <>
-                {settings.appearance.freshnessStrip ? (
-                  <FreshnessStrip products={products} now={now} />
-                ) : null}
-                <Dashboard
-                  products={products}
-                  now={now}
-                  currency={currency}
-                  canEdit={can(role, "writeStock")}
-                  onEdit={(product) => {
-                    setEditing(product);
-                    setTab("add");
-                  }}
-                />
-              </>
+            {tab === "today" ? (
+              <TodayPanel
+                products={products}
+                now={now}
+                tasks={shownTasks}
+                doneIds={doneTasks}
+                showStrip={settings.appearance.freshnessStrip}
+                canEdit={can(role, "writeStock")}
+                onTick={tickTask}
+                onAct={actOnTask}
+                onSeeAll={() => {
+                  setStockPreset({ filter: "soon", at: Date.now() });
+                  setTab("stock");
+                }}
+                lesson={
+                  settings.learn.enabled ? (
+                    <LessonCard now={now} onOpen={openWhere} />
+                  ) : null
+                }
+                tip={
+                  settings.notifications.tips && tip ? (
+                    <TipCard
+                      tip={tip}
+                      onAction={(chosen) => {
+                        if (chosen.filter) {
+                          setStockPreset({
+                            filter: chosen.filter,
+                            at: Date.now(),
+                          });
+                        }
+                        setTab(chosen.action);
+                      }}
+                      onDismiss={(chosen) => {
+                        if (session) {
+                          const dismissed = loadDismissed(session.uid);
+                          saveDismissed(session.uid, [...dismissed, chosen.id]);
+                        }
+                        setTip(null);
+                      }}
+                    />
+                  ) : null
+                }
+              />
             ) : null}
 
             {tab === "stock" ? (
@@ -438,6 +664,7 @@ export default function App() {
                 currency={currency}
                 canEdit={can(role, "writeStock")}
                 canDelete={can(role, "deleteStock")}
+                preset={stockPreset}
                 onEdit={(product) => {
                   setEditing(product);
                   setTab("add");
@@ -451,6 +678,7 @@ export default function App() {
                 editing={editing}
                 products={products}
                 currency={currency}
+                firstRun={firstRun || products.length === 0}
                 onSubmit={saveProduct}
                 onMerge={mergeProduct}
                 onCancel={() => {
@@ -496,6 +724,14 @@ export default function App() {
           </>
         ) : null}
       </main>
+
+      {undo ? (
+        <UndoBar
+          message={undo.message}
+          onUndo={() => void runUndo()}
+          onClose={() => setUndo(null)}
+        />
+      ) : null}
 
       <footer className="foot">
         <span>
