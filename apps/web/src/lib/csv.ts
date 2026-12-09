@@ -36,13 +36,29 @@ export function toCsv(products: readonly Product[], now: Date): string {
   return [header, ...rows].map((row) => row.map(cell).join(",")).join("\n");
 }
 
-export function downloadCsv(products: readonly Product[], now: Date): void {
+/**
+ * `SEDIBA SPAR EXPRESS` -> `sediba-spar-express-2026-12-03.csv`.
+ * An empty store name falls back to `stock`, so the file always has a name.
+ */
+export function csvFileName(storeName: string, now: Date): string {
+  const slug = storeName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return `${slug || "stock"}-${now.toISOString().slice(0, 10)}.csv`;
+}
+
+export function downloadCsv(
+  products: readonly Product[],
+  now: Date,
+  storeName: string,
+): void {
   const csv = toCsv(products, now);
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = `sediba-stock-${now.toISOString().slice(0, 10)}.csv`;
+  anchor.download = csvFileName(storeName, now);
   anchor.click();
   URL.revokeObjectURL(url);
 }

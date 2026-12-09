@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Product } from "../data/types";
-import { toCsv } from "./csv";
+import { csvFileName, toCsv } from "./csv";
 
 /** 2026-12-03T10:00:00Z — a fixed "today". */
 const NOW = new Date("2026-12-03T10:00:00.000Z");
@@ -24,6 +24,21 @@ function product(overrides: Partial<Product> = {}): Product {
     ...overrides,
   };
 }
+
+describe("csvFileName", () => {
+  it("takes the name from the store", () => {
+    expect(csvFileName("SEDIBA SPAR EXPRESS", NOW)).toBe(
+      "sediba-spar-express-2026-12-03.csv",
+    );
+    expect(csvFileName("  Jabulani Mini Market!  ", NOW)).toBe(
+      "jabulani-mini-market-2026-12-03.csv",
+    );
+  });
+
+  it("falls back to stock when the name is empty", () => {
+    expect(csvFileName("", NOW)).toBe("stock-2026-12-03.csv");
+  });
+});
 
 describe("toCsv", () => {
   it("writes the header and one row per line", () => {

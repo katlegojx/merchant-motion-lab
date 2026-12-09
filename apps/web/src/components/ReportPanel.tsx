@@ -50,7 +50,7 @@ export function ReportPanel({ products, now, storeName, currency }: Props) {
           <button
             className="btn btn--ghost"
             type="button"
-            onClick={() => downloadCsv(products, now)}
+            onClick={() => downloadCsv(products, now, storeName)}
           >
             Export CSV
           </button>
