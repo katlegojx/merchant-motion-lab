@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   isInAttentionWindow,
   isLowStock,
+  resetShelfPolicy,
+  setShelfPolicy,
   shelfPolicy,
 } from "./shelfPolicy.js";
 import { statusFor } from "./expiry.js";
@@ -38,6 +40,36 @@ describe("shelfPolicy", () => {
     expect(isInAttentionWindow(shelfPolicy.soonDays)).toBe(true);
     expect(isInAttentionWindow(shelfPolicy.soonDays + 1)).toBe(false);
     expect(isInAttentionWindow(-1)).toBe(false);
+  });
+});
+
+describe("setShelfPolicy", () => {
+  it("changes the numbers every reader uses", () => {
+    setShelfPolicy({ urgentDays: 3, lowStockUnits: 5 });
+    try {
+      expect(shelfPolicy.urgentDays).toBe(3);
+      expect(isLowStock(5)).toBe(true);
+      expect(isLowStock(6)).toBe(false);
+      expect(statusFor(day(3), NOW)).toBe("urgent");
+      expect(statusFor(day(4), NOW)).toBe("soon");
+    } finally {
+      resetShelfPolicy();
+    }
+  });
+
+  it("never puts the week window before the urgent window", () => {
+    setShelfPolicy({ urgentDays: 5, soonDays: 2 });
+    try {
+      expect(shelfPolicy.soonDays).toBe(5);
+    } finally {
+      resetShelfPolicy();
+    }
+  });
+
+  it("goes back to the defaults", () => {
+    setShelfPolicy({ urgentDays: 9, lowStockUnits: 9 });
+    resetShelfPolicy();
+    expect(shelfPolicy).toEqual({ urgentDays: 2, soonDays: 7, lowStockUnits: 2 });
   });
 });
 

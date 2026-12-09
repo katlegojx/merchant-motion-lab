@@ -55,8 +55,11 @@ export {
 } from "./domain/expiry.js";
 
 export {
+  DEFAULT_SHELF_POLICY,
   isInAttentionWindow,
   isLowStock,
+  resetShelfPolicy,
+  setShelfPolicy,
   shelfPolicy,
   type ShelfPolicy,
 } from "./domain/shelfPolicy.js";
