@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { buildReport } from "@refiner/contract";
 
-import type { Product } from "../data/types";
+import type { Product, WasteRecord } from "../data/types";
 import { downloadCsv } from "../lib/csv";
+import { WastePanel } from "./WastePanel";
 
 type Props = {
   products: Product[];
@@ -10,6 +11,7 @@ type Props = {
   storeName: string;
   currency: string;
   address: string;
+  waste: WasteRecord[];
 };
 
 export function ReportPanel({
@@ -18,6 +20,7 @@ export function ReportPanel({
   storeName,
   currency,
   address,
+  waste,
 }: Props) {
   const report = useMemo(
     () => buildReport(products, now, storeName, currency),
@@ -70,6 +73,8 @@ export function ReportPanel({
         </div>
         {copied ? <p className="alert alert--ok">{copied}</p> : null}
       </section>
+
+      <WastePanel records={waste} now={now} currency={currency} />
     </div>
   );
 }

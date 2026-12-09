@@ -6,7 +6,7 @@ import {
   shelfPolicy,
 } from "@refiner/contract";
 
-import type { Product } from "../data/types";
+import type { MarkdownRecord, Product } from "../data/types";
 import { describeExpiry, formatMoney, shortDate } from "../lib/format";
 
 type Props = {
@@ -15,8 +15,13 @@ type Props = {
   currency: string;
   canEdit: boolean;
   canDelete: boolean;
+  markdowns: MarkdownRecord[];
   onEdit: (product: Product) => void;
   onDelete: (product: Product) => void;
+  onPull: (product: Product) => void;
+  onMarkdown: (product: Product) => void;
+  /** Opens the print view for every marked-down line. */
+  onTags: () => void;
   /** A filter chosen elsewhere (Today's "See all"), stamped so a repeat works. */
   preset?: { filter: Filter; at: number } | null;
 };
@@ -39,8 +44,12 @@ export function StockTable({
   currency,
   canEdit,
   canDelete,
+  markdowns,
   onEdit,
   onDelete,
+  onPull,
+  onMarkdown,
+  onTags,
   preset,
 }: Props) {
   const [search, setSearch] = useState("");
@@ -116,9 +125,19 @@ export function StockTable({
             <option value="name">Name A–Z</option>
           </select>
         </div>
-        <p className="muted small">
-          {visible.length} of {products.length} lines shown
-        </p>
+        <div className="controls__foot">
+          <p className="muted small">
+            {visible.length} of {products.length} lines shown
+            {markdowns.length > 0
+              ? ` · ${String(markdowns.length)} marked down`
+              : ""}
+          </p>
+          {markdowns.length > 0 ? (
+            <button type="button" className="btn btn--small btn--ghost" onClick={onTags}>
+              Tags
+            </button>
+          ) : null}
+        </div>
       </section>
 
       <section className="card card--flush">
@@ -144,6 +163,9 @@ export function StockTable({
                 {visible.map((product) => {
                   const badge = describeExpiry(product.expiry, now);
                   const photo = photoOf(product);
+                  const markdown = markdowns.find(
+                    (entry) => entry.productId === product.id,
+                  );
                   return (
                     <tr key={product.id}>
                       <td>
@@ -152,13 +174,22 @@ export function StockTable({
                         ) : null}
                         <strong>{product.name}</strong>
                         <small>
-                          {[
-                            product.barcode,
-                            product.size,
-                            formatMoney(product.sell, currency),
-                          ]
+                          {[product.barcode, product.size]
                             .filter(Boolean)
                             .join(" · ")}
+                          {markdown ? (
+                            <>
+                              {" · "}
+                              <span className="price-now">
+                                {formatMoney(markdown.newSell, currency)}
+                              </span>{" "}
+                              <s className="price-was">
+                                {formatMoney(markdown.oldSell, currency)}
+                              </s>
+                            </>
+                          ) : (
+                            <>{" · "}{formatMoney(product.sell, currency)}</>
+                          )}
                         </small>
                         {product.note ? (
                           <em className="note-line">{product.note}</em>
@@ -189,6 +220,26 @@ export function StockTable({
                       {canEdit || canDelete ? (
                         <td>
                           <div className="row-actions">
+                            {canEdit ? (
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                onClick={() => onPull(product)}
+                                aria-label={`Pull ${product.name}`}
+                              >
+                                Pull
+                              </button>
+                            ) : null}
+                            {canEdit ? (
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                onClick={() => onMarkdown(product)}
+                                aria-label={`Mark down ${product.name}`}
+                              >
+                                Mark down
+                              </button>
+                            ) : null}
                             {canEdit ? (
                               <button
                                 type="button"

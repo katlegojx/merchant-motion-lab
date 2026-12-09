@@ -11,7 +11,10 @@ import {
 
 import { AuthScreen } from "./components/AuthScreen";
 import { LessonCard } from "./components/LessonCard";
+import { MarkdownSheet } from "./components/MarkdownSheet";
 import { OfflineStrip } from "./components/OfflineStrip";
+import { ShelfTags } from "./components/ShelfTags";
+import { WriteOffSheet } from "./components/WriteOffSheet";
 import {
   AddIcon,
   ReportIcon,
@@ -41,9 +44,18 @@ import {
 import type { LessonTarget } from "./content/lessons";
 import { createFirestoreRepository } from "./data/firestore";
 import { createLocalRepository } from "./data/local";
-import type { Member, Product, ShopRepository, Store } from "./data/types";
+import type {
+  MarkdownRecord,
+  Member,
+  Product,
+  ShopRepository,
+  Store,
+  WasteRecord,
+} from "./data/types";
 import { mergeInput } from "./lib/duplicates";
 import { friendlyError } from "./lib/errors";
+import { formatMoney } from "./lib/format";
+import { buildWasteRecord } from "./money/waste";
 import { getFirebase } from "./lib/firebase";
 import { APP_NAME, applyShopPolicy } from "./settings/settings";
 import { useSettings } from "./settings/useSettings";
@@ -81,6 +93,23 @@ type StockFilter = "all" | "expired" | "urgent" | "soon" | "low";
 
 type PendingUndo = { message: string; run: () => Promise<void> };
 
+/** Which small sheet is open, and on which line. */
+type OpenSheet = { kind: "writeoff" | "markdown"; product: Product };
+
+/** Back to the plain input the contract's builders expect. */
+function inputOf(product: Product): ProductInput {
+  return {
+    barcode: product.barcode,
+    name: product.name,
+    size: product.size,
+    qty: product.qty,
+    buy: product.buy,
+    sell: product.sell,
+    expiry: product.expiry,
+    note: product.note,
+  };
+}
+
 const UNDO_MS = 5000;
 
 export default function App() {
@@ -90,6 +119,12 @@ export default function App() {
   const [store, setStore] = useState<Store | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [waste, setWaste] = useState<WasteRecord[]>([]);
+  const [markdowns, setMarkdowns] = useState<MarkdownRecord[]>([]);
+  const [sheet, setSheet] = useState<OpenSheet | null>(null);
+  const [sheetBusy, setSheetBusy] = useState(false);
+  /** "all" or one product id; null means the print view is closed. */
+  const [tagsFor, setTagsFor] = useState<"all" | string | null>(null);
   // True once the shelf has answered once, so an empty first render is not
   // mistaken for an empty shop (the tip rules read the shelf).
   const [productsLoaded, setProductsLoaded] = useState(false);
@@ -175,6 +210,8 @@ export default function App() {
       setStore(null);
       setMembers([]);
       setProducts([]);
+      setWaste([]);
+      setMarkdowns([]);
       return;
     }
 
@@ -197,10 +234,23 @@ export default function App() {
       (caught) => setError(friendlyError(caught)),
     );
 
+    const offWaste = repository.watchWaste(
+      storeId,
+      setWaste,
+      (caught) => setError(friendlyError(caught)),
+    );
+    const offMarkdowns = repository.watchMarkdowns(
+      storeId,
+      setMarkdowns,
+      (caught) => setError(friendlyError(caught)),
+    );
+
     return () => {
       offStore();
       offMembers();
       offProducts();
+      offWaste();
+      offMarkdowns();
     };
   }, [repository, storeId]);
 
@@ -437,12 +487,124 @@ export default function App() {
     });
   }
 
+  /** The task's one tap does the job: pull opens the write-off, mark down the
+   * markdown sheet, add stock the line's form. */
   function actOnTask(task: TodayTask) {
     const product = products.find((entry) => entry.id === task.productId);
     if (!product) return;
+    if (task.action === "Pull") {
+      setSheet({ kind: "writeoff", product });
+      return;
+    }
+    if (task.action === "Mark down") {
+      setSheet({ kind: "markdown", product });
+      return;
+    }
     setEditing(product);
     setTab("add");
   }
+
+  /* ------------------------------------------------------ the money jobs */
+
+  /**
+   * Pull the stock, write the record, then offer the undo bar.
+   *
+   * A line pulled in full is removed, not left at zero: a zero line would sit on
+   * the shelf as "low stock" forever and would have no expiry to act on. The
+   * waste record keeps the name and the money, so nothing is lost. A partial
+   * pull simply lowers the count.
+   */
+  async function writeOff(quantity: number, reason: WasteRecord["reason"], note: string) {
+    if (!sheet || !repository || !storeId || !session) return;
+    const product = sheet.product;
+    setSheetBusy(true);
+    try {
+      const record = buildWasteRecord({
+        storeId,
+        product,
+        quantity,
+        reason,
+        note,
+        user: session.uid,
+        now: new Date(),
+      });
+      const wasteId = await repository.addWaste(storeId, record);
+      if (quantity >= product.qty) {
+        await repository.removeProduct(storeId, product);
+      } else {
+        await repository.updateProduct(storeId, product, {
+          ...inputOf(product),
+          qty: product.qty - quantity,
+        });
+      }
+      noteChange();
+      setSheet(null);
+      setNotice(null);
+      setUndo({
+        message: `Wrote off ${String(quantity)} × ${product.name} · ${formatMoney(record.costValue, currency)}.`,
+        run: async () => {
+          await repository.removeWaste(storeId, wasteId);
+          await repository.restoreProduct(storeId, product);
+        },
+      });
+    } catch (caught) {
+      setError(friendlyError(caught));
+    } finally {
+      setSheetBusy(false);
+    }
+  }
+
+  /** Save a new sell price and the record that remembers the old one. */
+  async function saveMarkdown(product: Product, newSell: number, andPrint: boolean) {
+    if (!repository || !storeId || !session) return;
+    setSheetBusy(true);
+    try {
+      await repository.setMarkdown(storeId, {
+        id: product.id,
+        productId: product.id,
+        oldSell: product.sell,
+        newSell,
+        at: new Date().toISOString(),
+        createdBy: session.uid,
+      });
+      await repository.updateProduct(storeId, product, {
+        ...inputOf(product),
+        sell: newSell,
+      });
+      noteChange();
+      setSheet(null);
+      setNotice(null);
+      setUndo({
+        message: `Marked ${product.name} down to ${formatMoney(newSell, currency)}.`,
+        run: async () => {
+          await repository.removeMarkdown(storeId, product.id);
+          await repository.restoreProduct(storeId, product);
+        },
+      });
+      if (andPrint) setTagsFor(product.id);
+    } catch (caught) {
+      setError(friendlyError(caught));
+    } finally {
+      setSheetBusy(false);
+    }
+  }
+
+  /** Marked-down lines, ready for the tag sheet. */
+  const tagList = useMemo(
+    () =>
+      markdowns
+        .map((markdown) => {
+          const product = products.find((entry) => entry.id === markdown.productId);
+          return product ? { product, markdown } : null;
+        })
+        .filter((entry): entry is NonNullable<typeof entry> => entry !== null),
+    [markdowns, products],
+  );
+
+  const shownTags =
+    tagsFor === null || tagsFor === "all"
+      ? tagList
+      : tagList.filter((entry) => entry.product.id === tagsFor);
 
   function openWhere(where: LessonTarget) {
     if (where === "stock") setStockPreset({ filter: "soon", at: Date.now() });
@@ -463,7 +625,11 @@ export default function App() {
     setStoreId(null);
     setStore(null);
     setMembers([]);
-          setProducts([]);
+    setProducts([]);
+    setWaste([]);
+    setMarkdowns([]);
+    setSheet(null);
+    setTagsFor(null);
       setProductsLoaded(false);
       setEditing(null);
       setTab("today");
@@ -611,6 +777,14 @@ export default function App() {
         ) : null}
 
         {store && role !== null ? (
+          tagsFor !== null ? (
+            <ShelfTags
+              tags={shownTags}
+              shopName={shopName}
+              currency={currency}
+              onBack={() => setTagsFor(null)}
+            />
+          ) : (
           <>
             {tab === "today" ? (
               <TodayPanel
@@ -665,11 +839,15 @@ export default function App() {
                 canEdit={can(role, "writeStock")}
                 canDelete={can(role, "deleteStock")}
                 preset={stockPreset}
+                markdowns={markdowns}
                 onEdit={(product) => {
                   setEditing(product);
                   setTab("add");
                 }}
                 onDelete={removeProduct}
+                onPull={(product) => setSheet({ kind: "writeoff", product })}
+                onMarkdown={(product) => setSheet({ kind: "markdown", product })}
+                onTags={() => setTagsFor("all")}
               />
             ) : null}
 
@@ -695,6 +873,7 @@ export default function App() {
                 storeName={shopName}
                 currency={currency}
                 address={settings.shop.address}
+                waste={waste}
               />
             ) : null}
 
@@ -722,8 +901,30 @@ export default function App() {
               />
             ) : null}
           </>
+          )
         ) : null}
       </main>
+
+      {sheet ? (
+        sheet.kind === "writeoff" ? (
+          <WriteOffSheet
+            product={sheet.product}
+            currency={currency}
+            busy={sheetBusy}
+            onConfirm={(quantity, reason, note) => void writeOff(quantity, reason, note)}
+            onClose={() => setSheet(null)}
+          />
+        ) : (
+          <MarkdownSheet
+            product={sheet.product}
+            currency={currency}
+            busy={sheetBusy}
+            onSave={(newSell) => void saveMarkdown(sheet.product, newSell, false)}
+            onPrint={(newSell) => void saveMarkdown(sheet.product, newSell, true)}
+            onClose={() => setSheet(null)}
+          />
+        )
+      ) : null}
 
       {undo ? (
         <UndoBar

@@ -1741,3 +1741,407 @@ tbody td small {
     align-items: flex-start;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * The money side of a line: write-off, markdown, shelf tags, waste report.
+ * Every colour here is a token; print uses its own two, because paper is white.
+ * ------------------------------------------------------------------------- */
+
+:root {
+  --print-ink: #000000;
+  --print-paper: #ffffff;
+  /* The dim behind a sheet. Dark in every theme, because a sheet can open on
+     light paper or a dark screen and the page behind must always recede. */
+  --scrim: rgba(0, 0, 0, 0.55);
+}
+
+/* ------------------------------------------------------------- the sheet */
+
+body.is-sheet {
+  overflow: hidden;
+}
+
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet__backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: var(--scrim);
+  cursor: pointer;
+}
+
+.sheet__panel {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: min(88vh, 720px);
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  box-shadow: var(--shadow);
+  padding: var(--s-4);
+}
+
+.sheet__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+}
+
+.sheet__head h2 {
+  font-size: var(--fs-h);
+  margin: 0;
+}
+
+.sheet__body {
+  display: grid;
+  gap: var(--s-4);
+}
+
+/* ---------------------------------------------------------- picks and chips */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--card-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chip.is-on {
+  background: var(--accent);
+  border-color: var(--accent-line);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+/* A fieldset is a field with a group in it, not the browser's box. */
+fieldset.field {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+fieldset.field > legend {
+  padding: 0;
+  margin-bottom: var(--s-2);
+  font-size: var(--fs-micro);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+}
+
+.field__hint {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  margin-top: var(--s-1);
+}
+
+/* ------------------------------------------------------------- cost box */
+
+.costbox {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--card-2);
+}
+
+.costbox__label {
+  font-size: var(--fs-micro);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.costbox b {
+  font-size: var(--fs-num);
+  line-height: 1.1;
+}
+
+.costbox--sell {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+}
+
+/* ------------------------------------------------------------ price card */
+
+.pricecard {
+  padding: var(--s-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--card-2);
+}
+
+.pricecard__old {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.pricecard__new {
+  margin: var(--s-1) 0;
+  font-size: calc(var(--fs-num) * 1.4);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-now {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.price-was {
+  color: var(--muted);
+}
+
+.controls__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+
+/* --------------------------------------------------------- waste report */
+
+.stats--waste {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: var(--s-4);
+}
+
+.waste-split {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: var(--s-4);
+}
+
+.waste-split th,
+.waste-split td {
+  text-align: left;
+  padding: var(--s-2) var(--s-2);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-small);
+}
+
+.waste-split th:last-child,
+.waste-split td:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.subhead {
+  font-size: var(--fs-small);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 var(--s-2);
+}
+
+.waste-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+
+.waste-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding-bottom: var(--s-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.waste-list small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.waste-list__money {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ----------------------------------------------------------- shelf tags */
+
+.tag-scroll {
+  /* The tag sheet is shaped like the A4 page it prints on. On a phone four
+     across would squeeze a name to four lines, so the sheet keeps its width
+     and the box scrolls sideways instead. */
+  overflow-x: auto;
+  padding-bottom: var(--s-2);
+}
+
+.tag-sheet {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(110px, 1fr));
+  gap: var(--s-2);
+  min-width: 470px;
+}
+
+.shelf-tag {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--s-3);
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+}
+
+.shelf-tag__name {
+  font-size: var(--fs-small);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+.shelf-tag__old {
+  font-size: var(--fs-small);
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.shelf-tag__new {
+  font-size: var(--fs-num);
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.shelf-tag__date {
+  font-size: var(--fs-small);
+}
+
+.shelf-tag__shop {
+  margin-top: var(--s-2);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* -------------------------------------------------------------- printing */
+
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: var(--print-paper);
+    color: var(--print-ink);
+  }
+
+  .topbar,
+  .nav,
+  .foot,
+  .offline,
+  .undobar,
+  .sheet,
+  .no-print {
+    display: none !important;
+  }
+
+  .main {
+    padding: 0;
+    max-width: none;
+    margin: 0;
+  }
+
+  .tags-view {
+    gap: 0;
+  }
+
+  .tag-scroll {
+    overflow: visible;
+    padding-bottom: 0;
+  }
+
+  .tag-sheet {
+    gap: 4mm;
+    min-width: 0;
+    width: 100%;
+    /* The paper is the width, so no column may keep a pixel floor. */
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .shelf-tag {
+    padding: 3mm;
+    min-height: 30mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    background: var(--print-paper);
+    color: var(--print-ink);
+    border: 0.4mm solid var(--print-ink);
+    border-radius: 0;
+  }
+
+  .shelf-tag__name {
+    font-size: 8.5pt;
+    color: var(--print-ink);
+  }
+
+  .shelf-tag__old {
+    font-size: 9pt;
+    color: var(--print-ink);
+  }
+
+  .shelf-tag__new {
+    font-size: 21pt;
+    color: var(--print-ink);
+  }
+
+  .shelf-tag__date {
+    font-size: 9pt;
+    color: var(--print-ink);
+  }
+
+  .shelf-tag__shop {
+    font-size: 7.5pt;
+    color: var(--print-ink);
+  }
+}
