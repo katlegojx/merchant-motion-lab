@@ -52,6 +52,13 @@ export interface ShopRepository {
   createProduct(storeId: string, createdBy: string, input: ProductInput): Promise<void>;
   updateProduct(storeId: string, product: Product, input: ProductInput): Promise<void>;
   removeProduct(storeId: string, product: Product): Promise<void>;
+
+  /**
+   * Put a line back exactly as it was, for undo. Same id, same fields.
+   */
+  restoreProduct(storeId: string, product: Product): Promise<void>;
+  /** Put a member back exactly as they were, for undo. */
+  restoreMember(storeId: string, member: Member): Promise<void>;
 }
 
 export function errorMessage(error: unknown): string {

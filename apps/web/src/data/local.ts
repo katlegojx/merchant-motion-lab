@@ -92,6 +92,14 @@ function demoLines(): ProductInput[] {
  * role gating can be seen rather than described.
  */
 function ensureSeeded(uid: string): void {
+  // A demo switch for the first-run screen: with nothing seeded, the setup
+  // screen is reachable exactly as it is on a fresh real account.
+  try {
+    if (window.localStorage.getItem("merchant.demo.skipSeed") === "1") return;
+  } catch {
+    // A blocked store cannot hold the switch either; seed as usual.
+  }
+
   const db = read();
   if (db.stores.length > 0) return;
 
@@ -251,6 +259,24 @@ export function createLocalRepository(): ShopRepository {
       db.products[storeId] = (db.products[storeId] ?? []).filter(
         (entry) => entry.id !== product.id,
       );
+      write(db);
+    },
+
+    async restoreProduct(storeId, product) {
+      const db = read();
+      const others = (db.products[storeId] ?? []).filter(
+        (entry) => entry.id !== product.id,
+      );
+      db.products[storeId] = [...others, product].sort(byExpiry);
+      write(db);
+    },
+
+    async restoreMember(storeId, member) {
+      const db = read();
+      const others = (db.members[storeId] ?? []).filter(
+        (entry) => entry.id !== member.id,
+      );
+      db.members[storeId] = [...others, member];
       write(db);
     },
   };

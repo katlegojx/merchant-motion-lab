@@ -196,5 +196,15 @@ export function createFirestoreRepository(): ShopRepository {
     async removeProduct(storeId, product) {
       await deleteDoc(doc(productsRef(storeId), product.id));
     },
+
+    async restoreProduct(storeId, product) {
+      const { id, ...document } = product;
+      await setDoc(doc(productsRef(storeId), id), document);
+    },
+
+    async restoreMember(storeId, member) {
+      const { id, ...document } = member;
+      await setDoc(doc(membersRef(storeId), id), document);
+    },
   };
 }
