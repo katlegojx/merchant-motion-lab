@@ -30,7 +30,7 @@ function friendlyAuthError(error: unknown): string {
     case "auth/network-request-failed":
       return "Could not reach Firebase. Check the connection, or start the emulators.";
     default:
-      return error instanceof Error ? error.message : "Sign-in failed.";
+      return "Sign-in failed. Check the email and password, then try again.";
   }
 }
 
@@ -148,8 +148,8 @@ export function AuthScreen({ onSession }: Props) {
               <code>apps/web/.env.local</code> to use a real project.
             </p>
             <p className="note">
-              The demo below writes the same generation-3 documents to
-              localStorage. It is for looking at the app, not for running a
+              The demo below writes the same generation-4 documents to this
+              browser only. It is for looking at the app, not for running a
               store.
             </p>
           </div>

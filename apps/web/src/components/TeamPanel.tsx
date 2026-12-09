@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ROLE_LABEL, type MemberRole } from "@refiner/contract";
 
 import type { Member } from "../data/types";
+import { friendlyError } from "../lib/errors";
 
 type Props = {
   ownerId: string;
@@ -22,7 +23,7 @@ export function TeamPanel({ ownerId, me, members, error, onAdd, onRole, onRemove
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = uid.trim();
-    if (!trimmed) return setLocalError("Paste the person's Firebase user id.");
+    if (!trimmed) return setLocalError("Paste the person's account id.");
     if (trimmed === me) return setLocalError("You are already the owner.");
     if (members.some((member) => member.uid === trimmed)) {
       return setLocalError("That person is already on the team — change their role below.");
@@ -34,9 +35,27 @@ export function TeamPanel({ ownerId, me, members, error, onAdd, onRole, onRemove
       await onAdd(trimmed, role);
       setUid("");
     } catch (caught) {
-      setLocalError(caught instanceof Error ? caught.message : "Could not add that person.");
+      setLocalError(friendlyError(caught));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function changeRole(member: Member, next: MemberRole) {
+    setLocalError(null);
+    try {
+      await onRole(member, next);
+    } catch (caught) {
+      setLocalError(friendlyError(caught));
+    }
+  }
+
+  async function remove(member: Member) {
+    setLocalError(null);
+    try {
+      await onRemove(member);
+    } catch (caught) {
+      setLocalError(friendlyError(caught));
     }
   }
 
@@ -90,7 +109,7 @@ export function TeamPanel({ ownerId, me, members, error, onAdd, onRole, onRemove
                     value={member.role}
                     aria-label={`Role for ${member.uid}`}
                     onChange={(event) =>
-                      void onRole(member, event.target.value as MemberRole)
+                      void changeRole(member, event.target.value as MemberRole)
                     }
                   >
                     <option value="manager">{ROLE_LABEL.manager}</option>
@@ -99,7 +118,7 @@ export function TeamPanel({ ownerId, me, members, error, onAdd, onRole, onRemove
                   <button
                     type="button"
                     className="icon-btn icon-btn--danger"
-                    onClick={() => void onRemove(member)}
+                    onClick={() => void remove(member)}
                   >
                     Remove
                   </button>
@@ -111,13 +130,17 @@ export function TeamPanel({ ownerId, me, members, error, onAdd, onRole, onRemove
 
         <form className="team__form" onSubmit={submit}>
           <label className="field grow">
-            <span>Firebase user id</span>
+            <span>Person's account id</span>
             <input
               value={uid}
               onChange={(event) => setUid(event.target.value)}
-              placeholder="Paste the uid from their account"
+              placeholder="Paste the id they send you"
               maxLength={128}
             />
+            <small className="muted small">
+              Ask them to sign up, then send you the id shown under Owner on
+              this screen. Paste it exactly.
+            </small>
           </label>
           <label className="field">
             <span>Role</span>
@@ -140,9 +163,7 @@ export function TeamPanel({ ownerId, me, members, error, onAdd, onRole, onRemove
 
         <p className="note">
           Managers add, edit and delete stock. Staff can read the shelf but not
-          change it. Neither can add people, rename the store or grant manager
-          to themselves: those rules live in <code>firestore.rules</code>, not
-          in this screen.
+          change it. Only the owner can add people or change a role.
         </p>
       </section>
     </div>

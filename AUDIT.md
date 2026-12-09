@@ -49,7 +49,7 @@ Verdicts: **works** / **does nothing** / **wrong** / **no feedback** /
 | Sort dropdown (expiry, qty, name) | Re-sort | Works | works |
 | Edit button per row | Open the line for change | Opens Add with the line filled in and the heading "Edit line" | works |
 | Delete button per row | Remove the line | Native confirm, then delete and a green notice | works |
-| Expiry column header | Read "Expiry" like the others | Other headers are upper case, this one is not (CSS applies `uppercase` to all, but the drawn text differs) | wrong (cosmetic) |
+| Expiry column | Show the date | The whole column (header and cells) is hidden below 820px wide, so a phone shows the status but not the date. The rule is deliberate; corrected here after the first pass read the hidden header as a casing fault | works, by design (narrow screens lose the date) |
 | Empty table | Say what to do next | Always says "No lines match this view.", even when the shelf is empty | wrong |
 
 ## Add / Edit

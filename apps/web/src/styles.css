@@ -156,6 +156,14 @@ code {
   color: #8f1d16;
 }
 
+/* An error with a Dismiss button sits the words and the button apart. */
+div.alert--error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .alert--ok {
   background: #e7f6ef;
   border-color: #bfe6d6;

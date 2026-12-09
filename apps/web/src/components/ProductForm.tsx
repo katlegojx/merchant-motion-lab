@@ -6,9 +6,9 @@ import {
 } from "@refiner/contract";
 
 import type { Product } from "../data/types";
-import { errorMessage } from "../data/types";
+import { friendlyError } from "../lib/errors";
 import { findBarcodeDuplicate, mergeInput } from "../lib/duplicates";
-import { formatMoney } from "../lib/format";
+import { formatMoney, shortDate } from "../lib/format";
 import { BarcodeScanner } from "./BarcodeScanner";
 
 type Props = {
@@ -129,7 +129,7 @@ export function ProductForm({
       setForm(BLANK);
       setScanning(false);
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(friendlyError(caught));
     } finally {
       setBusy(false);
     }
@@ -137,8 +137,11 @@ export function ProductForm({
 
   /** Add the typed quantity to the line that already has this barcode. */
   async function mergeInto(existing: Product) {
-    if (parseCalendarDate(form.expiry) === null) {
-      setError("Pick a real expiry date (YYYY-MM-DD).");
+    // A merge only needs the quantity. A blank date keeps the saved date.
+    if (form.expiry.trim() && parseCalendarDate(form.expiry) === null) {
+      setError(
+        "Pick a real expiry date (YYYY-MM-DD), or leave it blank to keep the saved date.",
+      );
       return;
     }
     setError(null);
@@ -148,10 +151,17 @@ export function ProductForm({
       setForm(BLANK);
       setScanning(false);
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(friendlyError(caught));
     } finally {
       setBusy(false);
     }
+  }
+
+  function reset() {
+    setForm(BLANK);
+    setError(null);
+    setSaved(false);
+    setScanning(false);
   }
 
   const margin = toNumber(form.sell) - toNumber(form.buy);
@@ -273,11 +283,11 @@ export function ProductForm({
             <b>{duplicate.name}</b>
             {duplicate.size ? ` ${duplicate.size}` : ""} already has barcode{" "}
             {duplicate.barcode}: {duplicate.qty} in stock, expires{" "}
-            {duplicate.expiry}.
+            {shortDate(duplicate.expiry)}.
           </p>
           <p>
             Merge the quantity into that line and it becomes{" "}
-            {mergedPreview.qty} in stock, expiring {mergedPreview.expiry}. Its
+            {mergedPreview.qty} in stock, expiring {shortDate(mergedPreview.expiry)}. Its
             name, size and prices stay. Or add it as a second line:
             use the Add to stock button below.
           </p>
@@ -308,7 +318,11 @@ export function ProductForm({
         <button className="btn btn--primary" type="submit" disabled={busy}>
           {busy ? "Saving…" : editing ? "Save changes" : "Add to stock"}
         </button>
-        <button className="btn btn--ghost" type="button" onClick={onCancel}>
+        <button
+          className="btn btn--ghost"
+          type="button"
+          onClick={() => (editing ? onCancel() : reset())}
+        >
           {editing ? "Cancel edit" : "Clear"}
         </button>
       </div>

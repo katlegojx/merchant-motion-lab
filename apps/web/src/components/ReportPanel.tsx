@@ -37,6 +37,12 @@ export function ReportPanel({ products, now, storeName, currency }: Props) {
             generated from {products.length} lines
           </span>
         </header>
+        {products.length === 0 ? (
+          <p className="alert alert--soft">
+            Nothing on the shelf yet, so this report has no lines. Open Add and
+            put a line on the shelf first.
+          </p>
+        ) : null}
         <p className="note">
           Plain text so it pastes into WhatsApp without losing its shape. The
           same function is tested against a fixed clock, so the numbers do not

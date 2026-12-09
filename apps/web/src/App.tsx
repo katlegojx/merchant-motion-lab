@@ -18,14 +18,14 @@ import { StoreSetup } from "./components/StoreSetup";
 import { TeamPanel } from "./components/TeamPanel";
 import { createFirestoreRepository } from "./data/firestore";
 import { createLocalRepository } from "./data/local";
-import {
-  errorMessage,
-  type Member,
-  type Product,
-  type ShopRepository,
-  type Store,
+import type {
+  Member,
+  Product,
+  ShopRepository,
+  Store,
 } from "./data/types";
 import { mergeInput } from "./lib/duplicates";
+import { friendlyError } from "./lib/errors";
 import { getFirebase } from "./lib/firebase";
 
 export type Session = {
@@ -93,7 +93,7 @@ export default function App() {
       .catch((caught) => {
         if (cancelled) return;
         setStores([]);
-        setError(errorMessage(caught));
+        setError(friendlyError(caught));
       });
 
     return () => {
@@ -113,17 +113,17 @@ export default function App() {
 
     setEditing(null);
     const offStore = repository.watchStore(storeId, setStore, (caught) =>
-      setError(errorMessage(caught)),
+      setError(friendlyError(caught)),
     );
     const offMembers = repository.watchMembers(
       storeId,
       setMembers,
-      (caught) => setError(errorMessage(caught)),
+      (caught) => setError(friendlyError(caught)),
     );
     const offProducts = repository.watchProducts(
       storeId,
       setProducts,
-      (caught) => setError(errorMessage(caught)),
+      (caught) => setError(friendlyError(caught)),
     );
 
     return () => {
@@ -160,7 +160,7 @@ export default function App() {
       setStoreId(created.id);
       setTab("dashboard");
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(friendlyError(caught));
     } finally {
       setCreating(false);
     }
@@ -203,7 +203,7 @@ export default function App() {
       await repository.removeProduct(storeId, product);
       setNotice(`Deleted ${product.name}.`);
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(friendlyError(caught));
     }
   }
 
@@ -219,7 +219,8 @@ export default function App() {
       await repository.setMemberRole(storeId, member, memberRole);
       setNotice(`${member.uid} is now ${memberRole}.`);
     } catch (caught) {
-      setError(errorMessage(caught));
+      // The team panel puts a plain sentence under the list; no second copy here.
+      throw caught;
     }
   }
 
@@ -230,7 +231,7 @@ export default function App() {
       await repository.removeMember(storeId, member);
       setNotice(`Removed ${member.uid}.`);
     } catch (caught) {
-      setError(errorMessage(caught));
+      throw caught;
     }
   }
 
@@ -334,6 +335,9 @@ export default function App() {
               onClick={() => {
                 setTab(entry.id);
                 if (entry.id !== "add") setEditing(null);
+                // A message about the screen you left is noise on the next one.
+                setError(null);
+                setNotice(null);
               }}
             >
               {entry.label}
@@ -344,9 +348,16 @@ export default function App() {
 
       <main className="main">
         {error ? (
-          <p className="alert alert--error" role="alert">
-            {error}
-          </p>
+          <div className="alert alert--error" role="alert">
+            <span>{error}</span>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setError(null)}
+            >
+              Dismiss
+            </button>
+          </div>
         ) : null}
         {notice ? <p className="alert alert--ok">{notice}</p> : null}
 
@@ -366,7 +377,16 @@ export default function App() {
         {store && role !== null ? (
           <>
             {tab === "dashboard" ? (
-              <Dashboard products={products} now={now} currency={store.currency} />
+              <Dashboard
+                products={products}
+                now={now}
+                currency={store.currency}
+                canEdit={can(role, "writeStock")}
+                onEdit={(product) => {
+                  setEditing(product);
+                  setTab("add");
+                }}
+              />
             ) : null}
 
             {tab === "stock" ? (
@@ -391,7 +411,10 @@ export default function App() {
                 currency={store.currency}
                 onSubmit={saveProduct}
                 onMerge={mergeProduct}
-                onCancel={() => setEditing(null)}
+                onCancel={() => {
+                  setEditing(null);
+                  setTab("stock");
+                }}
               />
             ) : null}
 

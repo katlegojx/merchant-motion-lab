@@ -3,9 +3,15 @@ import { daysUntil, shelfPolicy, summarise } from "@refiner/contract";
 import type { Product } from "../data/types";
 import { describeExpiry, formatMoney, shortDate } from "../lib/format";
 
-type Props = { products: Product[]; now: Date; currency: string };
+type Props = {
+  products: Product[];
+  now: Date;
+  currency: string;
+  canEdit: boolean;
+  onEdit: (product: Product) => void;
+};
 
-export function Dashboard({ products, now, currency }: Props) {
+export function Dashboard({ products, now, currency, canEdit, onEdit }: Props) {
   const summary = summarise(products, now);
 
   const attention = products
@@ -53,9 +59,13 @@ export function Dashboard({ products, now, currency }: Props) {
           <span className="muted">next {shelfPolicy.soonDays} days</span>
         </header>
 
-        {attention.length === 0 ? (
+        {products.length === 0 ? (
           <p className="empty">
-            Nothing expires within a week. Good shelf.
+            The shelf is empty. Open Add and put your first line on it.
+          </p>
+        ) : attention.length === 0 ? (
+          <p className="empty">
+            Nothing expires within {shelfPolicy.soonDays} days. Good shelf.
           </p>
         ) : (
           <ul className="attention">
@@ -70,7 +80,21 @@ export function Dashboard({ products, now, currency }: Props) {
                       {shortDate(product.expiry)}
                     </small>
                   </div>
-                  <span className={`pill pill--${badge.tone}`}>{badge.label}</span>
+                  <div className="row-actions">
+                    <span className={`pill pill--${badge.tone}`}>
+                      {badge.label}
+                    </span>
+                    {canEdit ? (
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => onEdit(product)}
+                        aria-label={`Edit ${product.name}`}
+                      >
+                        Edit
+                      </button>
+                    ) : null}
+                  </div>
                 </li>
               );
             })}

@@ -98,7 +98,11 @@ export function StockTable({ products, now, currency, canEdit, canDelete, onEdit
 
       <section className="card card--flush">
         {visible.length === 0 ? (
-          <p className="empty">No lines match this view.</p>
+          <p className="empty">
+            {products.length === 0
+              ? "The shelf is empty. Open Add and put your first line on it."
+              : "No lines match this view. Clear the search, or pick All lines."}
+          </p>
         ) : (
           <div className="table-wrap">
             <table>
