@@ -55,6 +55,13 @@ export {
 } from "./domain/expiry.js";
 
 export {
+  isInAttentionWindow,
+  isLowStock,
+  shelfPolicy,
+  type ShelfPolicy,
+} from "./domain/shelfPolicy.js";
+
+export {
   EMPTY_PRODUCT_INPUT,
   isPlausibleBarcode,
   normaliseProductInput,

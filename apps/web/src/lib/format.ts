@@ -1,4 +1,9 @@
-import { daysUntil, formatMoney as formatMoneyIn } from "@refiner/contract";
+import {
+  daysUntil,
+  formatMoney as formatMoneyIn,
+  isInAttentionWindow,
+  shelfPolicy,
+} from "@refiner/contract";
 
 export type Tone = "danger" | "warn" | "soon" | "ok" | "muted";
 
@@ -18,8 +23,12 @@ export function describeExpiry(expiry: string, now: Date): ExpiryBadge {
   if (days === null) return { tone: "muted", label: "NO DATE" };
   if (days < 0) return { tone: "danger", label: `EXPIRED ${String(Math.abs(days))}D` };
   if (days === 0) return { tone: "danger", label: "TODAY" };
-  if (days <= 2) return { tone: "warn", label: `${String(days)}D LEFT` };
-  if (days <= 7) return { tone: "soon", label: `${String(days)}D LEFT` };
+  if (days <= shelfPolicy.urgentDays) {
+    return { tone: "warn", label: `${String(days)}D LEFT` };
+  }
+  if (isInAttentionWindow(days)) {
+    return { tone: "soon", label: `${String(days)}D LEFT` };
+  }
   return { tone: "ok", label: `${String(days)}D` };
 }
 

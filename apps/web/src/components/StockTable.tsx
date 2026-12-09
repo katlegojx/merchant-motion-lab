@@ -1,5 +1,10 @@
 import { useMemo, useState } from "react";
-import { daysUntil } from "@refiner/contract";
+import {
+  daysUntil,
+  isInAttentionWindow,
+  isLowStock,
+  shelfPolicy,
+} from "@refiner/contract";
 
 import type { Product } from "../data/types";
 import { describeExpiry, formatMoney, shortDate } from "../lib/format";
@@ -36,11 +41,11 @@ export function StockTable({ products, now, currency, canEdit, canDelete, onEdit
         case "expired":
           return days !== null && days < 0;
         case "urgent":
-          return days !== null && days >= 0 && days <= 2;
+          return days !== null && days >= 0 && days <= shelfPolicy.urgentDays;
         case "soon":
-          return days !== null && days >= 0 && days <= 7;
+          return days !== null && isInAttentionWindow(days);
         case "low":
-          return product.qty <= 2;
+          return isLowStock(product.qty);
         case "all":
           return true;
       }
@@ -72,8 +77,8 @@ export function StockTable({ products, now, currency, canEdit, canDelete, onEdit
           >
             <option value="all">All lines</option>
             <option value="expired">Expired</option>
-            <option value="urgent">≤ 2 days</option>
-            <option value="soon">≤ 7 days</option>
+            <option value="urgent">≤ {shelfPolicy.urgentDays} days</option>
+            <option value="soon">≤ {shelfPolicy.soonDays} days</option>
             <option value="low">Low stock</option>
           </select>
           <select
@@ -129,7 +134,7 @@ export function StockTable({ products, now, currency, canEdit, canDelete, onEdit
                       <td>
                         <span
                           className={
-                            product.qty <= 2 ? "qty qty--low" : "qty"
+                            isLowStock(product.qty) ? "qty qty--low" : "qty"
                           }
                         >
                           {product.qty}

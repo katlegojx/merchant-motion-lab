@@ -1,4 +1,4 @@
-import { daysUntil, summarise } from "@refiner/contract";
+import { daysUntil, shelfPolicy, summarise } from "@refiner/contract";
 
 import type { Product } from "../data/types";
 import { describeExpiry, formatMoney, shortDate } from "../lib/format";
@@ -12,7 +12,7 @@ export function Dashboard({ products, now, currency }: Props) {
     .map((product) => ({ product, days: daysUntil(product.expiry, now) }))
     .filter(
       (entry): entry is { product: Product; days: number } =>
-        entry.days !== null && entry.days <= 7,
+        entry.days !== null && entry.days <= shelfPolicy.soonDays,
     )
     .sort(
       (a, b) =>
@@ -29,7 +29,9 @@ export function Dashboard({ products, now, currency }: Props) {
           <small>{formatMoney(summary.expiredValue, currency)} at cost</small>
         </article>
         <article className="stat stat--warn">
-          <span className="stat__label">Due in 2 days</span>
+          <span className="stat__label">
+            Due in {shelfPolicy.urgentDays} days
+          </span>
           <b>{summary.urgent}</b>
           <small>Act today</small>
         </article>
@@ -41,14 +43,14 @@ export function Dashboard({ products, now, currency }: Props) {
         <article className="stat">
           <span className="stat__label">Low stock</span>
           <b>{summary.lowStock}</b>
-          <small>2 units or fewer</small>
+          <small>{shelfPolicy.lowStockUnits} units or fewer</small>
         </article>
       </section>
 
       <section className="card">
         <header className="card__head">
           <h2>Needs attention</h2>
-          <span className="muted">next 7 days</span>
+          <span className="muted">next {shelfPolicy.soonDays} days</span>
         </header>
 
         {attention.length === 0 ? (

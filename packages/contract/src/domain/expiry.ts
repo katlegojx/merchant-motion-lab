@@ -6,6 +6,7 @@
  * "works on my machine, in this timezone, after midnight".
  */
 
+import { isLowStock, shelfPolicy } from "./shelfPolicy.js";
 import { DEFAULT_CURRENCY } from "./tenant.js";
 
 export type ExpiryStatus = "expired" | "urgent" | "soon" | "ok" | "unknown";
@@ -66,8 +67,8 @@ export function statusFor(expiry: string, now: Date = new Date()): ExpiryStatus 
   const days = daysUntil(expiry, now);
   if (days === null) return "unknown";
   if (days < 0) return "expired";
-  if (days <= 2) return "urgent";
-  if (days <= 7) return "soon";
+  if (days <= shelfPolicy.urgentDays) return "urgent";
+  if (days <= shelfPolicy.soonDays) return "soon";
   return "ok";
 }
 
@@ -146,7 +147,7 @@ export function summarise(
 
   for (const line of lines) {
     units += line.qty;
-    if (line.qty <= 2) lowStock += 1;
+    if (isLowStock(line.qty)) lowStock += 1;
 
     const days = daysUntil(line.expiry, now);
     if (days === null) continue;
@@ -157,10 +158,10 @@ export function summarise(
       continue;
     }
 
-    if (days <= 2) urgent += 1;
-    else if (days <= 7) soon += 1;
+    if (days <= shelfPolicy.urgentDays) urgent += 1;
+    else if (days <= shelfPolicy.soonDays) soon += 1;
 
-    if (days <= 7) atRiskValue += line.buy * line.qty;
+    if (days <= shelfPolicy.soonDays) atRiskValue += line.buy * line.qty;
   }
 
   return {
@@ -193,7 +194,9 @@ export function buildReport(
     .filter((entry): entry is { line: ReportLine; days: number } => entry.days !== null)
     .sort((a, b) => a.days - b.days || a.line.name.localeCompare(b.line.name));
 
-  const urgent = dated.filter((entry) => entry.days <= 7).slice(0, 8);
+  const urgent = dated
+    .filter((entry) => entry.days <= shelfPolicy.soonDays)
+    .slice(0, 8);
   const generated = `${String(now.getUTCFullYear())}-${String(
     now.getUTCMonth() + 1,
   ).padStart(2, "0")}-${String(now.getUTCDate()).padStart(2, "0")}`;
@@ -203,18 +206,27 @@ export function buildReport(
     `Generated ${generated} (UTC)`,
     "",
     `LINES: ${String(summary.lines)}   UNITS: ${String(summary.units)}`,
-    `EXPIRED: ${String(summary.expired)}   <=2 DAYS: ${String(
-      summary.urgent,
-    )}   <=7 DAYS: ${String(summary.soon)}   LOW STOCK: ${String(summary.lowStock)}`,
+    `EXPIRED: ${String(summary.expired)}   <=${String(
+      shelfPolicy.urgentDays,
+    )} DAYS: ${String(summary.urgent)}   <=${String(
+      shelfPolicy.soonDays,
+    )} DAYS: ${String(summary.soon)}   LOW STOCK: ${String(summary.lowStock)}`,
     "",
     "VALUE AT COST",
     `Already expired: ${formatMoney(summary.expiredValue, currency)}`,
-    `At risk in 7 days: ${formatMoney(summary.atRiskValue, currency)}`,
+    `At risk in ${String(shelfPolicy.soonDays)} days: ${formatMoney(
+      summary.atRiskValue,
+      currency,
+    )}`,
   ];
 
   const actNow =
     urgent.length === 0
-      ? ["", "ACT NOW", "Nothing expires within 7 days."]
+      ? [
+          "",
+          "ACT NOW",
+          `Nothing expires within ${String(shelfPolicy.soonDays)} days.`,
+        ]
       : [
           "",
           "ACT NOW",
@@ -236,8 +248,10 @@ export function buildReport(
     "",
     "MARKDOWN PLAN",
     "- Expired: pull from the shelf, write off, do not sell.",
-    "- 2 days or less: 30% off, front of shelf.",
-    "- 3 to 7 days: 15% off and bundle with a fast mover.",
+    `- ${String(shelfPolicy.urgentDays)} days or less: 30% off, front of shelf.`,
+    `- ${String(shelfPolicy.urgentDays + 1)} to ${String(
+      shelfPolicy.soonDays,
+    )} days: 15% off and bundle with a fast mover.`,
     "",
     "Report ends. Verify counts against the shelf before ordering.",
   ];
