@@ -10,6 +10,7 @@ import {
 } from "@refiner/contract";
 
 import { AuthScreen } from "./components/AuthScreen";
+import { HelperChat } from "./components/HelperChat";
 import { LessonCard } from "./components/LessonCard";
 import { MarkdownSheet } from "./components/MarkdownSheet";
 import { OfflineStrip } from "./components/OfflineStrip";
@@ -123,6 +124,9 @@ export default function App() {
   const [markdowns, setMarkdowns] = useState<MarkdownRecord[]>([]);
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   const [sheetBusy, setSheetBusy] = useState(false);
+  const [helperOpen, setHelperOpen] = useState(false);
+  /** "Open a lesson" on the helper's failure line lands on the list. */
+  const [learnOpen, setLearnOpen] = useState(false);
   /** "all" or one product id; null means the print view is closed. */
   const [tagsFor, setTagsFor] = useState<"all" | string | null>(null);
   // True once the shelf has answered once, so an empty first render is not
@@ -664,7 +668,11 @@ export default function App() {
   const shownTasks = tasksToShow(tasks, doneTasks);
 
   return (
-    <div className="shell">
+    <div
+      className={
+        tab === "today" && settings.helper.enabled ? "shell shell--helper" : "shell"
+      }
+    >
       <header className="topbar">
         <div className="brand brand--small">
           <span className="brand__mark" aria-hidden="true">
@@ -730,6 +738,7 @@ export default function App() {
               aria-current={tab === entry.id ? "page" : undefined}
               onClick={(event) => {
                 setTab(entry.id);
+                setLearnOpen(false);
                 if (entry.id !== "add") setEditing(null);
                 // A message about the screen you left is noise on the next one.
                 setError(null);
@@ -897,6 +906,7 @@ export default function App() {
                 mode={session.mode}
                 store={store}
                 products={products}
+                learnOpen={learnOpen}
                 onSignOut={endSession}
               />
             ) : null}
@@ -924,6 +934,27 @@ export default function App() {
             onClose={() => setSheet(null)}
           />
         )
+      ) : null}
+
+      {tab === "today" && settings.helper.enabled && store && role ? (
+        <button
+          type="button"
+          className="helper-ask"
+          onClick={() => setHelperOpen(true)}
+        >
+          Ask
+        </button>
+      ) : null}
+
+      {helperOpen ? (
+        <HelperChat
+          onClose={() => setHelperOpen(false)}
+          onOpenLearn={() => {
+            setHelperOpen(false);
+            setLearnOpen(true);
+            setTab("settings");
+          }}
+        />
       ) : null}
 
       {undo ? (

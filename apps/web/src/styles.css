@@ -2145,3 +2145,78 @@ fieldset.field > legend {
     color: var(--print-ink);
   }
 }
+
+/* ------------------------------------------------------------- the helper */
+
+.helper-ask {
+  position: fixed;
+  right: var(--s-4);
+  bottom: calc(var(--s-4) + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  padding: var(--s-3) var(--s-5);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 800;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+
+.helper-chat textarea {
+  resize: vertical;
+  min-height: 84px;
+}
+
+.helper-chat__answer {
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--card-2);
+  color: var(--ink);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.helper-chat__wait {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.helper-chat__fail {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+.helper-chat__fail p {
+  margin: 0;
+}
+
+.helper-chat__fail .btn {
+  justify-self: start;
+  width: auto;
+}
+
+.helper-chat__note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+@media print {
+  .helper-ask {
+    display: none;
+  }
+}
+
+/* The floating Ask button must not sit on the last things on Today. */
+.shell--helper .main {
+  padding-bottom: 88px;
+}
