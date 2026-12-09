@@ -30,15 +30,19 @@ import {
 import { getFirebase } from "../lib/firebase";
 import {
   byExpiry,
+  type MarkdownRecord,
   type Member,
   type Product,
   type ShopRepository,
   type Store,
+  type WasteRecord,
 } from "./types";
 
 const STORES = "stores";
 const MEMBERS = "members";
 const PRODUCTS = "products";
+const WASTE = "waste";
+const MARKDOWNS = "markdowns";
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -54,6 +58,14 @@ function membersRef(storeId: string) {
 
 function productsRef(storeId: string) {
   return collection(getFirebase().db, STORES, storeId, PRODUCTS);
+}
+
+function wasteRef(storeId: string) {
+  return collection(getFirebase().db, STORES, storeId, WASTE);
+}
+
+function markdownsRef(storeId: string) {
+  return collection(getFirebase().db, STORES, storeId, MARKDOWNS);
 }
 
 /**
@@ -205,6 +217,48 @@ export function createFirestoreRepository(): ShopRepository {
     async restoreMember(storeId, member) {
       const { id, ...document } = member;
       await setDoc(doc(membersRef(storeId), id), document);
+    },
+
+    watchWaste(storeId, onData, onError) {
+      const items = query(wasteRef(storeId), orderBy("createdAt", "desc"));
+      return onSnapshot(
+        items,
+        (snapshot) =>
+          onData(
+            snapshot.docs.map((entry) => ({
+              ...(entry.data() as Omit<WasteRecord, "id">),
+              id: entry.id,
+            })),
+          ),
+        (error) => onError(error),
+      );
+    },
+
+    async addWaste(storeId, record) {
+      const created = await addDoc(wasteRef(storeId), record);
+      return created.id;
+    },
+
+    async removeWaste(storeId, recordId) {
+      await deleteDoc(doc(wasteRef(storeId), recordId));
+    },
+
+    watchMarkdowns(storeId, onData, onError) {
+      return onSnapshot(
+        markdownsRef(storeId),
+        (snapshot) => onData(snapshot.docs.map((entry) => entry.data() as MarkdownRecord)),
+        (error) => onError(error),
+      );
+    },
+
+    async setMarkdown(storeId, record) {
+      // One per line: the product id is the document id, so marking a line down
+      // twice replaces the record instead of stacking defaults.
+      await setDoc(doc(markdownsRef(storeId), record.productId), record);
+    },
+
+    async removeMarkdown(storeId, productId) {
+      await deleteDoc(doc(markdownsRef(storeId), productId));
     },
   };
 }

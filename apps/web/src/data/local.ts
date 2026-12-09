@@ -13,10 +13,12 @@ import {
 
 import {
   byExpiry,
+  type MarkdownRecord,
   type Member,
   type Product,
   type ShopRepository,
   type Store,
+  type WasteRecord,
 } from "./types";
 
 const KEY = "refiner.shop.v4";
@@ -25,6 +27,8 @@ type Database = {
   stores: Store[];
   members: Record<string, Member[]>;
   products: Record<string, Product[]>;
+  waste: Record<string, WasteRecord[]>;
+  markdowns: Record<string, MarkdownRecord[]>;
 };
 
 type Listener = () => void;
@@ -32,7 +36,7 @@ type Listener = () => void;
 const listeners = new Set<Listener>();
 
 function blank(): Database {
-  return { stores: [], members: {}, products: {} };
+  return { stores: [], members: {}, products: {}, waste: {}, markdowns: {} };
 }
 
 function read(): Database {
@@ -44,6 +48,9 @@ function read(): Database {
       stores: Array.isArray(parsed.stores) ? parsed.stores : [],
       members: parsed.members ?? {},
       products: parsed.products ?? {},
+      // Older demo data has neither; both default to empty.
+      waste: parsed.waste ?? {},
+      markdowns: parsed.markdowns ?? {},
     };
   } catch {
     return blank();
@@ -277,6 +284,66 @@ export function createLocalRepository(): ShopRepository {
         (entry) => entry.id !== member.id,
       );
       db.members[storeId] = [...others, member];
+      write(db);
+    },
+
+    watchWaste(storeId, onData, onError) {
+      const emit = () => {
+        try {
+          const records = (read().waste[storeId] ?? []).slice();
+          onData(records.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+        } catch (error) {
+          onError(error instanceof Error ? error : new Error("Unreadable waste."));
+        }
+      };
+      emit();
+      return subscribe(emit);
+    },
+
+    async addWaste(storeId, record) {
+      const db = read();
+      const id = newId();
+      db.waste[storeId] = [...(db.waste[storeId] ?? []), { ...record, id }];
+      write(db);
+      return id;
+    },
+
+    async removeWaste(storeId, recordId) {
+      const db = read();
+      db.waste[storeId] = (db.waste[storeId] ?? []).filter(
+        (entry) => entry.id !== recordId,
+      );
+      write(db);
+    },
+
+    watchMarkdowns(storeId, onData, onError) {
+      const emit = () => {
+        try {
+          onData((read().markdowns[storeId] ?? []).slice());
+        } catch (error) {
+          onError(
+            error instanceof Error ? error : new Error("Unreadable markdowns."),
+          );
+        }
+      };
+      emit();
+      return subscribe(emit);
+    },
+
+    async setMarkdown(storeId, record) {
+      const db = read();
+      const others = (db.markdowns[storeId] ?? []).filter(
+        (entry) => entry.productId !== record.productId,
+      );
+      db.markdowns[storeId] = [...others, record];
+      write(db);
+    },
+
+    async removeMarkdown(storeId, productId) {
+      const db = read();
+      db.markdowns[storeId] = (db.markdowns[storeId] ?? []).filter(
+        (entry) => entry.productId !== productId,
+      );
       write(db);
     },
   };

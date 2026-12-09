@@ -15,6 +15,41 @@ export type { MemberRole, ProductInput };
 
 export type Unsubscribe = () => void;
 
+/** Why a line left the shelf. */
+export type WasteReason = "expired" | "damaged" | "stolen" | "scan" | "other";
+
+/**
+ * One write-off. The shape matches the `waste_records` table in
+ * `supabase/schema.sql`, field for field, so the two never drift.
+ */
+export type WasteRecord = {
+  id: string;
+  storeId: string;
+  productId: string;
+  name: string;
+  quantity: number;
+  reason: WasteReason;
+  note: string;
+  /** Cost price times quantity, or sell price when there is no cost. */
+  costValue: number;
+  basis: "cost" | "sell";
+  createdAt: string;
+  createdBy: string;
+};
+
+/**
+ * A marked-down line. One per product: the product carries the new price, this
+ * record keeps the old price and the date, so the tag can strike the old one.
+ */
+export type MarkdownRecord = {
+  id: string;
+  productId: string;
+  oldSell: number;
+  newSell: number;
+  at: string;
+  createdBy: string;
+};
+
 /**
  * The app's only data boundary: two adapters (Firestore, localStorage) behind
  * one interface. Both write documents built by the contract's builders, so the
@@ -59,6 +94,22 @@ export interface ShopRepository {
   restoreProduct(storeId: string, product: Product): Promise<void>;
   /** Put a member back exactly as they were, for undo. */
   restoreMember(storeId: string, member: Member): Promise<void>;
+
+  watchWaste(
+    storeId: string,
+    onData: (records: WasteRecord[]) => void,
+    onError: (error: Error) => void,
+  ): Unsubscribe;
+  addWaste(storeId: string, record: Omit<WasteRecord, "id">): Promise<string>;
+  removeWaste(storeId: string, recordId: string): Promise<void>;
+
+  watchMarkdowns(
+    storeId: string,
+    onData: (records: MarkdownRecord[]) => void,
+    onError: (error: Error) => void,
+  ): Unsubscribe;
+  setMarkdown(storeId: string, record: MarkdownRecord): Promise<void>;
+  removeMarkdown(storeId: string, productId: string): Promise<void>;
 }
 
 export function errorMessage(error: unknown): string {

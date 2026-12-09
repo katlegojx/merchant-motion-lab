@@ -160,6 +160,36 @@ service cloud.firestore {
         && d.note is string && d.note.size() <= 500;
     }
 
+    // One write-off. Same fields as the `waste_records` table in
+    // supabase/schema.sql; the two are kept in step by hand.
+    function isValidWaste(d) {
+      return d.storeId is string && d.storeId == storeId
+        && d.productId is string && d.productId.size() > 0 && d.productId.size() <= 128
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 120
+        && d.quantity is int && d.quantity > 0 && d.quantity <= 100000
+        && d.reason in ['expired', 'damaged', 'stolen', 'scan', 'other']
+        && d.note is string && d.note.size() <= 200
+        && d.costValue is number && d.costValue >= 0 && d.costValue <= 100000000
+        && d.basis in ['cost', 'sell']
+        && d.createdAt is string && d.createdAt.size() > 0
+        && d.createdBy is string && d.createdBy.size() > 0 && d.createdBy.size() <= 128
+        && d.keys().hasOnly([
+          'basis', 'costValue', 'createdAt', 'createdBy', 'id', 'name', 'note',
+          'productId', 'quantity', 'reason', 'storeId'
+        ]);
+    }
+
+    function isValidMarkdown(d) {
+      return d.productId is string && d.productId.size() > 0 && d.productId.size() <= 128
+        && d.oldSell is number && d.oldSell >= 0 && d.oldSell <= 1000000
+        && d.newSell is number && d.newSell >= 0 && d.newSell <= 1000000
+        && d.at is string && d.at.size() > 0
+        && d.createdBy is string && d.createdBy.size() > 0 && d.createdBy.size() <= 128
+        && d.keys().hasOnly([
+          'at', 'createdBy', 'id', 'newSell', 'oldSell', 'productId'
+        ]);
+    }
+
     function isValidRecord(d) {
       return hasEnvelope(d)
         && d.schemaVersion == recordSchemaVersion()
@@ -228,6 +258,33 @@ service cloud.firestore {
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.schemaVersion == resource.data.schemaVersion
           && isValidProduct(request.resource.data);
+
+        allow delete: if canWriteStock(storeId);
+      }
+
+      // -------------------------------------------------------
+      // Waste and markdowns
+      // -------------------------------------------------------
+
+      match /waste/{wasteId} {
+        allow read: if isMember(storeId);
+
+        // Staff pull lines too, so this is wider than stock: whoever writes
+        // the record owns it, and nobody may sign someone else's name.
+        allow create: if isMember(storeId)
+          && request.resource.data.createdBy == request.auth.uid
+          && isValidWaste(request.resource.data);
+
+        allow delete: if isMember(storeId);
+        allow update: if false;
+      }
+
+      match /markdowns/{productId} {
+        allow read: if isMember(storeId);
+
+        allow create, update: if canWriteStock(storeId)
+          && request.resource.data.createdBy == request.auth.uid
+          && isValidMarkdown(request.resource.data);
 
         allow delete: if canWriteStock(storeId);
       }
