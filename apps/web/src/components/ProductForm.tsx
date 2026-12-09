@@ -7,13 +7,16 @@ import {
 
 import type { Product } from "../data/types";
 import { errorMessage } from "../data/types";
+import { findBarcodeDuplicate, mergeInput } from "../lib/duplicates";
 import { formatMoney } from "../lib/format";
 import { BarcodeScanner } from "./BarcodeScanner";
 
 type Props = {
   editing: Product | null;
+  products: readonly Product[];
   currency: string;
   onSubmit: (input: ProductInput) => Promise<void>;
+  onMerge: (existing: Product, input: ProductInput) => Promise<void>;
   onCancel: () => void;
 };
 
@@ -58,7 +61,14 @@ function toNumber(value: string): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-export function ProductForm({ editing, currency, onSubmit, onCancel }: Props) {
+export function ProductForm({
+  editing,
+  products,
+  currency,
+  onSubmit,
+  onMerge,
+  onCancel,
+}: Props) {
   const [form, setForm] = useState<FormState>(() => toForm(editing));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -86,6 +96,19 @@ export function ProductForm({ editing, currency, onSubmit, onCancel }: Props) {
     setError(null);
   }
 
+  function toInput(): ProductInput {
+    return {
+      barcode: form.barcode,
+      name: form.name,
+      size: form.size,
+      qty: toNumber(form.qty),
+      buy: toNumber(form.buy),
+      sell: toNumber(form.sell),
+      expiry: form.expiry,
+      note: form.note,
+    };
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -101,16 +124,7 @@ export function ProductForm({ editing, currency, onSubmit, onCancel }: Props) {
     setError(null);
     setBusy(true);
     try {
-      await onSubmit({
-        barcode: form.barcode,
-        name: form.name,
-        size: form.size,
-        qty: toNumber(form.qty),
-        buy: toNumber(form.buy),
-        sell: toNumber(form.sell),
-        expiry: form.expiry,
-        note: form.note,
-      });
+      await onSubmit(toInput());
       setSaved(true);
       setForm(BLANK);
       setScanning(false);
@@ -121,7 +135,31 @@ export function ProductForm({ editing, currency, onSubmit, onCancel }: Props) {
     }
   }
 
+  /** Add the typed quantity to the line that already has this barcode. */
+  async function mergeInto(existing: Product) {
+    if (parseCalendarDate(form.expiry) === null) {
+      setError("Pick a real expiry date (YYYY-MM-DD).");
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      await onMerge(existing, toInput());
+      setForm(BLANK);
+      setScanning(false);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const margin = toNumber(form.sell) - toNumber(form.buy);
+  // An edit is not a duplicate of itself. A blank or new barcode matches nothing.
+  const duplicate = editing
+    ? null
+    : findBarcodeDuplicate(products, form.barcode);
+  const mergedPreview = duplicate ? mergeInput(duplicate, toInput()) : null;
 
   return (
     <form className="card form" onSubmit={submit}>
@@ -228,6 +266,31 @@ export function ProductForm({ editing, currency, onSubmit, onCancel }: Props) {
       </div>
 
       {scanning ? <BarcodeScanner onDetected={acceptScan} /> : null}
+
+      {duplicate && mergedPreview ? (
+        <div className="alert alert--warn">
+          <p>
+            <b>{duplicate.name}</b>
+            {duplicate.size ? ` ${duplicate.size}` : ""} already has barcode{" "}
+            {duplicate.barcode}: {duplicate.qty} in stock, expires{" "}
+            {duplicate.expiry}.
+          </p>
+          <p>
+            Merge the quantity into that line and it becomes{" "}
+            {mergedPreview.qty} in stock, expiring {mergedPreview.expiry}. Its
+            name, size and prices stay. Or add it as a second line:
+            use the Add to stock button below.
+          </p>
+          <button
+            type="button"
+            className="btn btn--small btn--primary"
+            onClick={() => void mergeInto(duplicate)}
+            disabled={busy}
+          >
+            Merge {String(toNumber(form.qty))} into that line
+          </button>
+        </div>
+      ) : null}
 
       {form.buy || form.sell ? (
         <p className="note">

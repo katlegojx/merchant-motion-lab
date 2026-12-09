@@ -25,6 +25,7 @@ import {
   type ShopRepository,
   type Store,
 } from "./data/types";
+import { mergeInput } from "./lib/duplicates";
 import { getFirebase } from "./lib/firebase";
 
 export type Session = {
@@ -176,6 +177,21 @@ export default function App() {
       setNotice(`Added ${input.name.trim()}.`);
     }
 
+    setEditing(null);
+    setTab("stock");
+  }
+
+  /**
+   * Same barcode, second delivery: add the quantity to the saved line instead
+   * of leaving two rows for one product on the shelf.
+   */
+  async function mergeProduct(existing: Product, input: ProductInput) {
+    if (!repository || !storeId) throw new Error("No store is open.");
+    const merged = mergeInput(existing, input);
+    await repository.updateProduct(storeId, existing, merged);
+    setNotice(
+      `Merged ${String(merged.qty - existing.qty)} into ${existing.name} (${String(merged.qty)} in stock).`,
+    );
     setEditing(null);
     setTab("stock");
   }
@@ -371,8 +387,10 @@ export default function App() {
             {tab === "add" ? (
               <ProductForm
                 editing={editing}
+                products={products}
                 currency={store.currency}
                 onSubmit={saveProduct}
+                onMerge={mergeProduct}
                 onCancel={() => setEditing(null)}
               />
             ) : null}
