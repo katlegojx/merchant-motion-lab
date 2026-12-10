@@ -43,6 +43,7 @@ export function mergeInput(existing: Product, input: ProductInput): ProductInput
     barcode: existing.barcode,
     name: existing.name,
     size: existing.size,
+    category: existing.category,
     qty,
     buy: existing.buy,
     sell: existing.sell,

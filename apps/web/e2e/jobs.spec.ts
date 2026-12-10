@@ -16,14 +16,13 @@ test("job: add an item to the shelf", async ({ page }) => {
   await openDemo(page);
   await openTab(page, "Add");
 
-  const inputs = page.locator(".form input");
-  await inputs.nth(0).fill("6009990001111");
-  await inputs.nth(1).fill("Test Rusks");
-  await inputs.nth(2).fill("500g");
-  await inputs.nth(3).fill("4");
-  await inputs.nth(4).fill("10");
-  await inputs.nth(5).fill("15");
-  await inputs.nth(6).fill("2027-01-15");
+  await page.getByLabel("Barcode").fill("6009990001111");
+  await page.getByLabel("Product name").fill("Test Rusks");
+  await page.getByLabel("Size").selectOption("1 L");
+  await page.getByLabel("Quantity").fill("4");
+  await page.getByLabel("Cost price").fill("10");
+  await page.getByLabel("Shelf price").fill("15");
+  await page.getByLabel("Expiry date").fill("2027-01-15");
   await page.getByRole("button", { name: "Add to stock" }).click();
 
   await expect(page.locator(".alert--ok")).toContainText("Added Test Rusks.");
@@ -71,7 +70,7 @@ test("job: edit an item", async ({ page }) => {
   await page.getByRole("button", { name: "Edit Clover Full Cream Milk" }).click();
   await expect(page.locator(".form h2")).toHaveText("Edit line");
 
-  await page.locator(".form input").nth(3).fill("9");
+  await page.getByLabel("Quantity").fill("9");
   await page.getByRole("button", { name: "Save changes" }).click();
 
   // Editing is undoable now, so the news is on the undo bar.
@@ -86,8 +85,8 @@ test("job: merge a duplicate barcode", async ({ page }) => {
   await openDemo(page);
   await openTab(page, "Add");
 
-  await page.locator(".form input").nth(0).fill("6001240100011");
-  await page.locator(".form input").nth(3).fill("2");
+  await page.getByLabel("Barcode").fill("6001240100011");
+  await page.getByLabel("Quantity").fill("2");
 
   await expect(page.locator(".alert--warn")).toContainText(
     "already has barcode 6001240100011",

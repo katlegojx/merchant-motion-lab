@@ -83,6 +83,24 @@ export function categoryOf(name: string): Category {
   return "other";
 }
 
+/**
+ * The tint class for a saved category name, e.g. "Dairy" -> `dairy`. A value
+ * the shop made up gets the neutral tint.
+ */
+export function categoryClass(label: string): Category {
+  const lower = label.trim().toLowerCase();
+  const families: Record<string, Category> = {
+    drink: "drinks",
+    drinks: "drinks",
+    dairy: "dairy",
+    bakery: "bakery",
+    produce: "produce",
+    household: "household",
+    other: "other",
+  };
+  return families[lower] ?? "other";
+}
+
 export function defaultFridgeName(id: number): string {
   return `Fridge ${String(id)}`;
 }

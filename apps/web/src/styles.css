@@ -2643,3 +2643,89 @@ fieldset.field > legend {
     font-size: 7pt;
   }
 }
+
+/* ------------------------------------------------------------- list editor */
+
+.list-block {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.list-block + .list-block {
+  margin-top: var(--s-4);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--line);
+}
+
+.list-block__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.list-block__head h3 {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.list-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.list-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--card-2);
+  color: var(--ink);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+/* The small cross: a quiet target, red only when pointed at. */
+.list-chip__cross {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.list-chip__cross:hover,
+.list-chip__cross:focus-visible {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+.list-add {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.list-add input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.list-add .btn {
+  flex: none;
+  width: auto;
+}

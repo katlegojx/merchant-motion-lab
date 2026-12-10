@@ -12,10 +12,18 @@ import { formatMoney, shortDate } from "../lib/format";
 import { BarcodeScanner } from "./BarcodeScanner";
 import { ScanIcon } from "./icons";
 
+/** The last choice in both pick-lists: type a value that is not there yet. */
+const OTHER = "__other__";
+
 type Props = {
   editing: Product | null;
   products: readonly Product[];
   currency: string;
+  /** The shop's own sizes and categories, from Settings → Lists. */
+  sizes: readonly string[];
+  categories: readonly string[];
+  /** Save a newly typed size or category in its list. */
+  onAddValue: (kind: "size" | "category", value: string) => void;
   /** A fresh shop with nothing on the shelf yet. */
   firstRun?: boolean;
   onSubmit: (input: ProductInput) => Promise<void>;
@@ -27,6 +35,7 @@ type FormState = {
   barcode: string;
   name: string;
   size: string;
+  category: string;
   qty: string;
   buy: string;
   sell: string;
@@ -38,6 +47,7 @@ const BLANK: FormState = {
   barcode: "",
   name: "",
   size: "",
+  category: "",
   qty: "1",
   buy: "",
   sell: "",
@@ -51,6 +61,7 @@ function toForm(product: Product | null): FormState {
     barcode: product.barcode,
     name: product.name,
     size: product.size,
+    category: product.category,
     qty: String(product.qty),
     buy: String(product.buy),
     sell: String(product.sell),
@@ -64,16 +75,37 @@ function toNumber(value: string): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+/** A saved value that is not in the list opens the "Other" box, not a blank. */
+function pickFor(value: string, list: readonly string[]): string {
+  if (!value) return "";
+  return list.includes(value) ? value : OTHER;
+}
+
 export function ProductForm({
   editing,
   products,
   currency,
+  sizes,
+  categories,
+  onAddValue,
   firstRun = false,
   onSubmit,
   onMerge,
   onCancel,
 }: Props) {
   const [form, setForm] = useState<FormState>(() => toForm(editing));
+  const [sizePick, setSizePick] = useState<string>(() =>
+    pickFor(editing?.size ?? "", sizes),
+  );
+  const [sizeNew, setSizeNew] = useState<string>(() =>
+    sizes.includes(editing?.size ?? "") ? "" : (editing?.size ?? ""),
+  );
+  const [categoryPick, setCategoryPick] = useState<string>(() =>
+    pickFor(editing?.category ?? "", categories),
+  );
+  const [categoryNew, setCategoryNew] = useState<string>(() =>
+    categories.includes(editing?.category ?? "") ? "" : (editing?.category ?? ""),
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -81,14 +113,28 @@ export function ProductForm({
 
   useEffect(() => {
     setForm(toForm(editing));
+    setSizePick(pickFor(editing?.size ?? "", sizes));
+    setSizeNew(sizes.includes(editing?.size ?? "") ? "" : (editing?.size ?? ""));
+    setCategoryPick(pickFor(editing?.category ?? "", categories));
+    setCategoryNew(
+      categories.includes(editing?.category ?? "")
+        ? ""
+        : (editing?.category ?? ""),
+    );
     setError(null);
     setSaved(false);
     setScanning(false);
+    // The lists are read once per edit; a new value is saved after the submit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
 
   function set<K extends keyof FormState>(key: K, value: string) {
     setForm((current) => ({ ...current, [key]: value }));
   }
+
+  const sizeValue = sizePick === OTHER ? sizeNew.trim() : sizePick;
+  const categoryValue =
+    categoryPick === OTHER ? categoryNew.trim() : categoryPick;
 
   function acceptScan(code: string) {
     if (!isPlausibleBarcode(code)) {
@@ -104,13 +150,32 @@ export function ProductForm({
     return {
       barcode: form.barcode,
       name: form.name,
-      size: form.size,
+      size: sizeValue,
+      category: categoryValue,
       qty: toNumber(form.qty),
       buy: toNumber(form.buy),
       sell: toNumber(form.sell),
       expiry: form.expiry,
       note: form.note,
     };
+  }
+
+  /** A newly typed value joins its list, so the next line can pick it. */
+  function rememberTypedValues() {
+    if (sizePick === OTHER && sizeValue) onAddValue("size", sizeValue);
+    if (categoryPick === OTHER && categoryValue) {
+      onAddValue("category", categoryValue);
+    }
+  }
+
+  function blank() {
+    setForm(BLANK);
+    setSizePick("");
+    setSizeNew("");
+    setCategoryPick("");
+    setCategoryNew("");
+    setScanning(false);
+    setError(null);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -124,14 +189,22 @@ export function ProductForm({
       setError("Pick a real expiry date (YYYY-MM-DD).");
       return;
     }
+    if (sizePick === OTHER && !sizeValue) {
+      setError("Type the new size, or pick one from the list.");
+      return;
+    }
+    if (categoryPick === OTHER && !categoryValue) {
+      setError("Type the new category, or pick one from the list.");
+      return;
+    }
 
     setError(null);
     setBusy(true);
     try {
       await onSubmit(toInput());
+      rememberTypedValues();
       setSaved(true);
-      setForm(BLANK);
-      setScanning(false);
+      blank();
     } catch (caught) {
       setError(friendlyError(caught));
     } finally {
@@ -148,12 +221,20 @@ export function ProductForm({
       );
       return;
     }
+    if (sizePick === OTHER && !sizeValue) {
+      setError("Type the new size, or pick one from the list.");
+      return;
+    }
+    if (categoryPick === OTHER && !categoryValue) {
+      setError("Type the new category, or pick one from the list.");
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
       await onMerge(existing, toInput());
-      setForm(BLANK);
-      setScanning(false);
+      rememberTypedValues();
+      blank();
     } catch (caught) {
       setError(friendlyError(caught));
     } finally {
@@ -162,10 +243,8 @@ export function ProductForm({
   }
 
   function reset() {
-    setForm(BLANK);
-    setError(null);
+    blank();
     setSaved(false);
-    setScanning(false);
   }
 
   const margin = toNumber(form.sell) - toNumber(form.buy);
@@ -224,15 +303,56 @@ export function ProductForm({
             maxLength={120}
           />
         </label>
-        <label className="field">
+        <div className="field">
           <span>Size</span>
-          <input
-            value={form.size}
-            onChange={(event) => set("size", event.target.value)}
-            placeholder="1L / 700g / 250ml"
-            maxLength={40}
-          />
-        </label>
+          <select
+            value={sizePick}
+            aria-label="Size"
+            onChange={(event) => setSizePick(event.target.value)}
+          >
+            <option value="">Pick a size</option>
+            {sizes.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+            <option value={OTHER}>Other</option>
+          </select>
+          {sizePick === OTHER ? (
+            <input
+              value={sizeNew}
+              aria-label="New size"
+              placeholder="500 ml"
+              maxLength={40}
+              onChange={(event) => setSizeNew(event.target.value)}
+            />
+          ) : null}
+        </div>
+        <div className="field">
+          <span>Category</span>
+          <select
+            value={categoryPick}
+            aria-label="Category"
+            onChange={(event) => setCategoryPick(event.target.value)}
+          >
+            <option value="">No category</option>
+            {categories.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+            <option value={OTHER}>Other</option>
+          </select>
+          {categoryPick === OTHER ? (
+            <input
+              value={categoryNew}
+              aria-label="New category"
+              placeholder="Frozen"
+              maxLength={40}
+              onChange={(event) => setCategoryNew(event.target.value)}
+            />
+          ) : null}
+        </div>
         <label className="field">
           <span>Quantity</span>
           <input

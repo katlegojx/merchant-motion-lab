@@ -61,7 +61,12 @@ import { formatMoney } from "./lib/format";
 import { buildWasteRecord } from "./money/waste";
 import type { Planogram } from "./planogram/plan";
 import { getFirebase } from "./lib/firebase";
-import { APP_NAME, applyShopPolicy } from "./settings/settings";
+import {
+  APP_NAME,
+  applyShopPolicy,
+  withAdded,
+  withMissing,
+} from "./settings/settings";
 import { useSettings } from "./settings/useSettings";
 import {
   buildTodayTasks,
@@ -114,6 +119,7 @@ function inputOf(product: Product): ProductInput {
     barcode: product.barcode,
     name: product.name,
     size: product.size,
+    category: product.category,
     qty: product.qty,
     buy: product.buy,
     sell: product.sell,
@@ -293,6 +299,45 @@ export default function App() {
   useEffect(() => {
     applyShopPolicy(settings.shop);
   }, [settings.shop]);
+
+  // A line saved before the lists existed keeps its size and category: the
+  // value joins the list once, so nothing on the shelf is lost.
+  useEffect(() => {
+    if (!productsLoaded) return;
+    const sizes = withMissing(
+      settings.lists.sizes,
+      products.map((product) => product.size),
+    );
+    const categories = withMissing(
+      settings.lists.categories,
+      products.map((product) => product.category),
+    );
+    if (
+      sizes === settings.lists.sizes &&
+      categories === settings.lists.categories
+    ) {
+      return;
+    }
+    update((now) => ({ ...now, lists: { sizes, categories } }));
+  }, [products, productsLoaded, settings.lists, update]);
+
+  /** A value typed under "Other" joins its list, ready for the next line. */
+  function addListValue(kind: "size" | "category", value: string) {
+    update((now) =>
+      kind === "size"
+        ? {
+            ...now,
+            lists: { ...now.lists, sizes: withAdded(now.lists.sizes, value) },
+          }
+        : {
+            ...now,
+            lists: {
+              ...now.lists,
+              categories: withAdded(now.lists.categories, value),
+            },
+          },
+    );
+  }
 
   useEffect(() => {
     if (!notice) return;
@@ -906,6 +951,9 @@ export default function App() {
                 editing={editing}
                 products={products}
                 currency={currency}
+                sizes={settings.lists.sizes}
+                categories={settings.lists.categories}
+                onAddValue={addListValue}
                 firstRun={firstRun || products.length === 0}
                 onSubmit={saveProduct}
                 onMerge={mergeProduct}

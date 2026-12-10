@@ -4,6 +4,7 @@ import type { Product } from "../data/types";
 import {
   FRIDGE_COUNT,
   ROW_COUNT,
+  categoryClass,
   categoryOf,
   clampFacings,
   clampUnits,
@@ -62,6 +63,17 @@ export function PlanogramPanel({ plan: stored, products, canEdit, onSave }: Prop
   const [draftName, setDraftName] = useState<string | null>(null);
 
   const fridge = openId === null ? null : plan.fridges.find((entry) => entry.id === openId) ?? null;
+
+  // A cell takes its colour from the saved category, and only guesses the
+  // family from the name when the line has no category yet.
+  const saved = useMemo(
+    () => new Map(products.map((product) => [product.id, product])),
+    [products],
+  );
+  function tintOf(slot: PlanSlot): string {
+    const category = slot.productId ? saved.get(slot.productId)?.category : "";
+    return category ? categoryClass(category) : categoryOf(slot.name);
+  }
 
   function save(next: Planogram) {
     void onSave(next);
@@ -213,7 +225,7 @@ export function PlanogramPanel({ plan: stored, products, canEdit, onSave }: Prop
                       <button
                         key={slot.position}
                         type="button"
-                        className={`plan-block plan-block--${categoryOf(slot.name)}`}
+                        className={`plan-block plan-block--${tintOf(slot)}`}
                         aria-label={`${slot.name} ${slot.size} on ${sizeLabel(row)}`}
                         onClick={() => setSpot({ row, position: slot.position })}
                       >
@@ -342,7 +354,10 @@ function SlotSheet({
                 onClick={() => setChosenId(product.id)}
               >
                 <span className="pick__name">{product.name}</span>
-                <span className="pick__size">{product.size}</span>
+                <span className="pick__size">
+                  {product.size}
+                  {product.category ? ` · ${product.category}` : ""}
+                </span>
               </button>
             ))
           )}

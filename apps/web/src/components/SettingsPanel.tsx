@@ -11,6 +11,8 @@ import {
   SCHEME_LABEL,
   TEXT_SIZE_LABEL,
   deviceName,
+  withAdded,
+  withRemoved,
   type Density,
   type Mode,
   type Scheme,
@@ -79,6 +81,73 @@ function Switch({
     >
       {on ? onLabel : offLabel}
     </button>
+  );
+}
+
+function ListEditor({
+  title,
+  values,
+  addLabel,
+  onAdd,
+  onRemove,
+}: {
+  title: string;
+  values: readonly string[];
+  addLabel: string;
+  onAdd: (value: string) => void;
+  onRemove: (value: string) => void;
+}) {
+  const [draft, setDraft] = useState("");
+
+  return (
+    <div className="list-block">
+      <div className="list-block__head">
+        <h3>{title}</h3>
+        <span className="muted small">
+          {values.length === 1 ? "1 value" : `${String(values.length)} values`}
+        </span>
+      </div>
+
+      <div className="list-chips">
+        {values.length === 0 ? (
+          <p className="note">The list is empty. Add a value below.</p>
+        ) : (
+          values.map((value) => (
+            <span className="list-chip" key={value}>
+              {value}
+              <button
+                type="button"
+                className="list-chip__cross"
+                aria-label={`Remove ${value}`}
+                onClick={() => onRemove(value)}
+              >
+                ×
+              </button>
+            </span>
+          ))
+        )}
+      </div>
+
+      <form
+        className="list-add"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onAdd(draft);
+          setDraft("");
+        }}
+      >
+        <input
+          value={draft}
+          aria-label={addLabel}
+          placeholder={addLabel}
+          maxLength={40}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        <button className="btn btn--ghost btn--small" type="submit">
+          Add
+        </button>
+      </form>
+    </div>
   );
 }
 
@@ -305,6 +374,62 @@ export function SettingsPanel({
             />
           </div>
         </div>
+      </section>
+
+      {/* ---------------------------------------------------------- lists */}
+      <section className="card group">
+        <header className="group__head">
+          <h2>Lists</h2>
+          <p className="note">
+            The sizes and categories the product form offers. A new value goes
+            to the end of its list, and stays on this device.
+          </p>
+        </header>
+
+        <ListEditor
+          title="Sizes"
+          values={settings.lists.sizes}
+          addLabel="New size"
+          onAdd={(value) =>
+            update((now) => ({
+              ...now,
+              lists: { ...now.lists, sizes: withAdded(now.lists.sizes, value) },
+            }))
+          }
+          onRemove={(value) =>
+            update((now) => ({
+              ...now,
+              lists: {
+                ...now.lists,
+                sizes: withRemoved(now.lists.sizes, value),
+              },
+            }))
+          }
+        />
+
+        <ListEditor
+          title="Categories"
+          values={settings.lists.categories}
+          addLabel="New category"
+          onAdd={(value) =>
+            update((now) => ({
+              ...now,
+              lists: {
+                ...now.lists,
+                categories: withAdded(now.lists.categories, value),
+              },
+            }))
+          }
+          onRemove={(value) =>
+            update((now) => ({
+              ...now,
+              lists: {
+                ...now.lists,
+                categories: withRemoved(now.lists.categories, value),
+              },
+            }))
+          }
+        />
       </section>
 
       {/* ------------------------------------------------- notifications */}

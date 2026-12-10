@@ -125,14 +125,14 @@ function demoPlanogram(): Planogram {
 
 function demoLines(): ProductInput[] {
   return [
-    { barcode: "6001240100011", name: "Clover Full Cream Milk", size: "1L", qty: 6, buy: 15.99, sell: 21.99, expiry: dateFromToday(1), note: "Chilled aisle" },
-    { barcode: "6001240100028", name: "Albany Superior White Bread", size: "700g", qty: 3, buy: 12.5, sell: 17.99, expiry: dateFromToday(2), note: "" },
-    { barcode: "6001240100035", name: "Lancewood Double Cream Yoghurt", size: "1kg", qty: 1, buy: 28, sell: 39.99, expiry: dateFromToday(4), note: "Check date daily" },
-    { barcode: "6001240100042", name: "Rhodes Tomato Sauce", size: "700ml", qty: 4, buy: 22, sell: 32.99, expiry: dateFromToday(-1), note: "Pull from shelf" },
-    { barcode: "6001240100059", name: "Koo Baked Beans in Tomato", size: "410g", qty: 9, buy: 11.2, sell: 16.49, expiry: dateFromToday(300), note: "" },
-    { barcode: "6001240100066", name: "Coca-Cola Original", size: "2L", qty: 12, buy: 18.5, sell: 24.99, expiry: dateFromToday(120), note: "" },
-    { barcode: "6001240100073", name: "Brummer Wood Filler", size: "250g", qty: 2, buy: 34, sell: 49.99, expiry: dateFromToday(45), note: "Hardware shelf" },
-    { barcode: "6001240100080", name: "Sunlight Dishwashing Liquid", size: "750ml", qty: 5, buy: 24.9, sell: 34.99, expiry: dateFromToday(200), note: "" },
+    { barcode: "6001240100011", name: "Clover Full Cream Milk", size: "1L", category: "Dairy", qty: 6, buy: 15.99, sell: 21.99, expiry: dateFromToday(1), note: "Chilled aisle" },
+    { barcode: "6001240100028", name: "Albany Superior White Bread", size: "700g", category: "Bakery", qty: 3, buy: 12.5, sell: 17.99, expiry: dateFromToday(2), note: "" },
+    { barcode: "6001240100035", name: "Lancewood Double Cream Yoghurt", size: "1kg", category: "Dairy", qty: 1, buy: 28, sell: 39.99, expiry: dateFromToday(4), note: "Check date daily" },
+    { barcode: "6001240100042", name: "Rhodes Tomato Sauce", size: "700ml", category: "Other", qty: 4, buy: 22, sell: 32.99, expiry: dateFromToday(-1), note: "Pull from shelf" },
+    { barcode: "6001240100059", name: "Koo Baked Beans in Tomato", size: "410g", category: "Other", qty: 9, buy: 11.2, sell: 16.49, expiry: dateFromToday(300), note: "" },
+    { barcode: "6001240100066", name: "Coca-Cola Original", size: "2L", category: "Drinks", qty: 12, buy: 18.5, sell: 24.99, expiry: dateFromToday(120), note: "" },
+    { barcode: "6001240100073", name: "Brummer Wood Filler", size: "250g", category: "Household", qty: 2, buy: 34, sell: 49.99, expiry: dateFromToday(45), note: "Hardware shelf" },
+    { barcode: "6001240100080", name: "Sunlight Dishwashing Liquid", size: "750ml", category: "Household", qty: 5, buy: 24.9, sell: 34.99, expiry: dateFromToday(200), note: "" },
   ];
 }
 
