@@ -6,33 +6,58 @@ async function openDemo(page: Page): Promise<void> {
   await expect(page.locator(".nav")).toBeVisible();
 }
 
-test("planogram: fill a position and the shelf count changes", async ({ page }) => {
+test("planogram: fill a cell and the count changes in the fridge and the overview", async ({
+  page,
+}) => {
   await openDemo(page);
 
   await page.getByRole("button", { name: "Planogram", exact: true }).click();
   await expect(page.locator(".nav__item.is-active")).toHaveText("Planogram");
 
-  // The demo opens on Fridge 1, which holds the Coca-Cola range.
-  const fridgeOne = page.locator(".planogram__shelves");
-  await expect(fridgeOne.locator(".shelf").first()).toContainText("Coca-Cola Original");
-  await expect(fridgeOne.locator(".shelf__label").first()).toHaveText("Shelf 1 · 1 facing");
+  // The overview opens first: Fridge 1 holds four 300 ml lines, the rest empty.
+  const table = page.locator(".plan-table");
+  await expect(table.getByRole("cell", { name: "4 lines" }).first()).toBeVisible();
+  await expect(
+    table.getByRole("cell", { name: "Fridge 2, 300 ml: 0 lines" }),
+  ).toBeVisible();
 
-  // An empty position opens the picker.
-  await page.getByRole("button", { name: "Add to shelf 1 position 2" }).click();
+  // A tap on a column head opens that fridge.
+  await table.getByRole("button", { name: "Open Fridge 1" }).click();
+  const rows = page.locator(".planogram__rows");
+  await expect(rows.getByLabel("300 ml").first()).toContainText("Coke Original");
+  await expect(rows.locator(".fr-row").first().locator(".shelf__label")).toHaveText(
+    "300 ml · 4 facings",
+  );
+
+  // A plus opens the picker. The milk takes three facings.
+  await rows.getByRole("button", { name: "Add a line to 1 L" }).click();
   const sheet = page.locator(".sheet");
-  await expect(sheet).toContainText("Shelf 1 · Position 2");
+  await expect(sheet).toContainText("1 L · line 1");
 
   await sheet.getByRole("button", { name: /Clover Full Cream Milk/ }).click();
   await sheet.getByLabel("Facings").selectOption("3");
   await sheet.getByRole("button", { name: "Save position" }).click();
 
-  const row = fridgeOne.locator(".shelf").first();
-  await expect(row.getByRole("button", { name: /Clover Full Cream Milk/ })).toHaveCount(1);
-  await expect(row.locator(".shelf__label")).toHaveText("Shelf 1 · 4 facings");
+  await expect(
+    rows.getByRole("button", { name: /Clover Full Cream Milk/ }),
+  ).toHaveCount(1);
+  await expect(rows.locator(".fr-row").nth(2).locator(".shelf__label")).toHaveText(
+    "1 L · 3 facings",
+  );
 
-  // The block opens again, and the bin clears it.
-  await row.getByRole("button", { name: /Clover Full Cream Milk/ }).click();
+  // The overview counts the new line too.
+  await page.getByRole("button", { name: "All fridges" }).click();
+  const fridgeOneRow = page.locator(".plan-table tbody tr").nth(2);
+  await expect(fridgeOneRow.getByRole("cell", { name: "1 line" })).toBeVisible();
+
+  // The cell opens again, and the bin clears it.
+  await page.locator(".plan-table").getByRole("button", { name: "Open Fridge 1" }).click();
+  await rows.getByRole("button", { name: /Clover Full Cream Milk/ }).click();
   await page.locator(".sheet").getByRole("button", { name: "Clear this position" }).click();
-  await expect(row.getByRole("button", { name: /Clover Full Cream Milk/ })).toHaveCount(0);
-  await expect(row.locator(".shelf__label")).toHaveText("Shelf 1 · 1 facing");
+  await expect(
+    rows.getByRole("button", { name: /Clover Full Cream Milk/ }),
+  ).toHaveCount(0);
+  await expect(rows.locator(".fr-row").nth(2).locator(".shelf__label")).toHaveText(
+    "1 L · 0 facings",
+  );
 });
