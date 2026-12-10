@@ -50,7 +50,15 @@ describe("askHelper", () => {
   });
 
   it("gives up when the service hangs past the time limit", async () => {
-    const hanging = vi.fn(() => new Promise<Response>(() => {})) as unknown as typeof fetch;
+    // Real fetch rejects when its signal aborts. The fake does the same.
+    const hanging = vi.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((_, reject) => {
+          init.signal?.addEventListener("abort", () =>
+            reject(new DOMException("Timed out", "AbortError")),
+          );
+        }),
+    ) as unknown as typeof fetch;
 
     await expect(askHelper("Hello", hanging, 10)).rejects.toThrow(
       "The free helper did not answer.",

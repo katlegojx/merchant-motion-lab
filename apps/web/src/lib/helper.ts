@@ -38,53 +38,36 @@ type Answer = {
  *
  * A refused request, a body that is not JSON, a blank answer, or a service that
  * stays silent past `timeoutMs` all throw the same error: the sheet has one
- * plain line for every case.
+ * plain line for every case. The abort signal ends the wait on its own.
  */
 export async function askHelper(
   question: string,
   fetcher: typeof fetch = fetch,
   timeoutMs: number = HELPER.timeoutMs,
 ): Promise<string> {
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-
-  // Rejects if the service does not answer in time. Racing it against the
-  // request means the wait line always ends, even if fetch never settles.
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(new HelperError());
-    }, timeoutMs);
-  });
-
   try {
-    const response = await Promise.race([
-      fetcher(HELPER.baseUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: HELPER.model,
-          messages: [
-            { role: "system", content: HELPER_SYSTEM_PROMPT },
-            { role: "user", content: question },
-          ],
-          stream: false,
-        }),
-        signal: controller.signal,
+    const response = await fetcher(HELPER.baseUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: HELPER.model,
+        messages: [
+          { role: "system", content: HELPER_SYSTEM_PROMPT },
+          { role: "user", content: question },
+        ],
+        stream: false,
       }),
-      timeout,
-    ]);
+      signal: AbortSignal.timeout(timeoutMs),
+    });
 
     if (!response.ok) throw new HelperError();
 
-    const body = (await Promise.race([response.json(), timeout])) as Answer;
+    const body = (await response.json()) as Answer;
     const content = body.choices?.[0]?.message?.content;
     const answer = typeof content === "string" ? content.trim() : "";
     if (!answer) throw new HelperError();
     return answer;
   } catch {
     throw new HelperError();
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
   }
 }
