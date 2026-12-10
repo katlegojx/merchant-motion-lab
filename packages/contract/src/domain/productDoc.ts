@@ -9,6 +9,8 @@ export type ProductInput = {
   barcode: string;
   name: string;
   size: string;
+  /** The shop's own product family, from its Lists in Settings. */
+  category: string;
   qty: number;
   buy: number;
   sell: number;
@@ -20,6 +22,7 @@ export const EMPTY_PRODUCT_INPUT: ProductInput = {
   barcode: "",
   name: "",
   size: "",
+  category: "",
   qty: 1,
   buy: 0,
   sell: 0,
@@ -51,6 +54,8 @@ export function normaliseProductInput(input: ProductInput): ProductInput {
     barcode: input.barcode.trim().slice(0, 64),
     name: input.name.trim().slice(0, 120),
     size: input.size.trim().slice(0, 40),
+    // A caller from before the field existed still writes a valid document.
+    category: (input.category ?? "").trim().slice(0, 40),
     qty: Math.trunc(clamp(input.qty, 0, 100_000)),
     buy: round2(clamp(input.buy, 0, 1_000_000)),
     sell: round2(clamp(input.sell, 0, 1_000_000)),

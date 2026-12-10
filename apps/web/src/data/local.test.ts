@@ -70,6 +70,7 @@ describe("local repository", () => {
       barcode: "6001240100011",
       name: "Clover Full Cream Milk",
       size: "1L",
+      category: "Dairy",
       qty: 6,
       buy: 15.99,
       sell: 21.99,

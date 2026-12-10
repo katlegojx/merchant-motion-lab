@@ -19,6 +19,7 @@ function product(overrides: Partial<Product> = {}): Product {
     barcode: "6001240100011",
     name: "Clover Full Cream Milk",
     size: "1L",
+    category: "Dairy",
     qty: 9,
     buy: 15.99,
     sell: 21.99,

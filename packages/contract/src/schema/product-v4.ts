@@ -25,6 +25,8 @@ export const productV4Schema = z
     barcode: z.string().max(64),
     name: z.string().min(1).max(120),
     size: z.string().max(40),
+    // Added after the first release, so it defaults for an older document.
+    category: z.string().max(40).default(""),
     qty: z.number().int().min(0).max(100_000),
     buy: z.number().min(0).max(1_000_000),
     sell: z.number().min(0).max(1_000_000),
@@ -44,6 +46,7 @@ export type ProductV4 = z.infer<typeof productV4Schema>;
 export const PRODUCT_FIELDS = [
   "barcode",
   "buy",
+  "category",
   "createdAt",
   "createdBy",
   "expiry",
