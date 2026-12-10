@@ -15,6 +15,7 @@ import {
   emptyPlanogram,
   normalisePlan,
   setSlot,
+  sizeLabel,
   type Planogram,
 } from "../planogram/plan";
 import {
@@ -90,32 +91,34 @@ function dateFromToday(offset: number): string {
 }
 
 /**
- * Fridge 1 is the Coca-Cola range, one size per shelf, top to bottom. The other
- * seven fridges start empty. The plan carries the names and sizes itself, so a
- * demo block reads right even where the stock line is not the same one.
+ * Fridge 1 is the Coca-Cola range: four lines on the 300 ml row and four on the
+ * 440 ml row, like the owner's drawing. The other rows and the other seven
+ * fridges start empty. The plan carries the names and sizes itself, so a demo
+ * line reads right even where the stock line is not the same one.
  */
-const COKE_SHELVES = [
-  "300 ml",
-  "440 ml",
-  "1.0 L",
-  "1.5 L",
-  "2.0 L",
-  "2.25 L",
-  "2.0 L bulk",
+const COKE_LINES = [
+  "Coke Original",
+  "Coke No Sugar",
+  "Coke Light",
+  "Coke No Caffeine",
 ];
 
 function demoPlanogram(): Planogram {
-  return COKE_SHELVES.reduce(
-    (plan, size, index) =>
-      setSlot(plan, 1, {
-        shelf: index + 1,
-        position: 1,
-        productId: "",
-        name: "Coca-Cola Original",
-        size,
-        facings: 1,
-        unitsPerFacing: 1,
-      }),
+  return [1, 2].reduce(
+    (plan, row) =>
+      COKE_LINES.reduce(
+        (next, name, index) =>
+          setSlot(next, 1, {
+            row,
+            position: index + 1,
+            productId: "",
+            name,
+            size: sizeLabel(row),
+            facings: 1,
+            unitsPerFacing: 1,
+          }),
+        plan,
+      ),
     emptyPlanogram(),
   );
 }
