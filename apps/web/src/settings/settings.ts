@@ -41,6 +41,34 @@ export type Helper = {
   enabled: boolean;
 };
 
+/**
+ * The shop's own pick-lists for the product form. The order is the order the
+ * owner added them, and the same order the form shows.
+ */
+export type Lists = {
+  sizes: string[];
+  categories: string[];
+};
+
+export const DEFAULT_SIZES = [
+  "300 ml",
+  "440 ml",
+  "1 L",
+  "1.5 L",
+  "2 L",
+  "2.25 L",
+];
+
+/** One value for every product family the app already tints in the planogram. */
+export const DEFAULT_CATEGORIES = [
+  "Drinks",
+  "Dairy",
+  "Bakery",
+  "Produce",
+  "Household",
+  "Other",
+];
+
 export type ShopSettings = {
   /** Empty means "use the shop record". */
   name: string;
@@ -51,6 +79,7 @@ export type ShopSettings = {
 };
 
 export type Settings = {
+  lists: Lists;
   appearance: Appearance;
   notifications: Notifications;
   learn: Learn;
@@ -83,6 +112,10 @@ export const DENSITY_LABEL: Record<Density, string> = {
 };
 
 export const DEFAULT_SETTINGS: Settings = {
+  lists: {
+    sizes: [...DEFAULT_SIZES],
+    categories: [...DEFAULT_CATEGORIES],
+  },
   appearance: {
     mode: "phone",
     scheme: "spar",
@@ -142,6 +175,55 @@ function text(value: unknown, fallback: string): string {
 }
 
 /** Read a stored blob without trusting a byte of it. */
+const MAX_LIST_VALUES = 60;
+const MAX_LIST_TEXT = 40;
+
+/** A stored list, cleaned: strings only, no blanks, no copies, capped. */
+function cleanList(raw: unknown): string[] | null {
+  if (!Array.isArray(raw)) return null;
+  const seen = new Set<string>();
+  const values: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== "string") continue;
+    const value = entry.trim().slice(0, MAX_LIST_TEXT);
+    const key = value.toLowerCase();
+    if (!value || seen.has(key)) continue;
+    seen.add(key);
+    values.push(value);
+    if (values.length >= MAX_LIST_VALUES) break;
+  }
+  return values;
+}
+
+function listOr(raw: unknown, fallback: readonly string[]): string[] {
+  return cleanList(raw) ?? [...fallback];
+}
+
+/** Add one value at the end. A blank or an existing value changes nothing. */
+export function withAdded(values: string[], value: string): string[] {
+  const clean = value.trim().slice(0, MAX_LIST_TEXT);
+  if (!clean) return values;
+  if (values.some((entry) => entry.toLowerCase() === clean.toLowerCase())) {
+    return values;
+  }
+  return [...values, clean];
+}
+
+export function withRemoved(values: string[], value: string): string[] {
+  const key = value.trim().toLowerCase();
+  return values.filter((entry) => entry.toLowerCase() !== key);
+}
+
+/**
+ * Add every value a product already has that the list does not. Nothing in
+ * Stock loses a size or a category when the lists are first read.
+ */
+export function withMissing(values: string[], extras: readonly string[]): string[] {
+  let next = values;
+  for (const extra of extras) next = withAdded(next, extra);
+  return next;
+}
+
 export function readSettings(raw: unknown): Settings {
   const source = (raw ?? {}) as Partial<Settings>;
   const appearance = (source.appearance ?? {}) as Partial<Appearance>;
@@ -149,9 +231,14 @@ export function readSettings(raw: unknown): Settings {
   const learn = (source.learn ?? {}) as Partial<Learn>;
   const helper = (source.helper ?? {}) as Partial<Helper>;
   const shop = (source.shop ?? {}) as Partial<ShopSettings>;
+  const lists = (source.lists ?? {}) as Partial<Lists>;
   const base = DEFAULT_SETTINGS;
 
   return {
+    lists: {
+      sizes: listOr(lists.sizes, base.lists.sizes),
+      categories: listOr(lists.categories, base.lists.categories),
+    },
     appearance: {
       mode: pick(appearance.mode, ["light", "dark", "phone"], base.appearance.mode),
       scheme: pick(
