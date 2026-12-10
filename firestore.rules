@@ -190,6 +190,15 @@ service cloud.firestore {
         ]);
     }
 
+    // The whole plan for the shop's eight fridges, in one document. The rules
+    // check the envelope and the fridge count; the app checks every position.
+    function isValidPlanogram(d) {
+      return d.storeId is string && d.storeId == storeId
+        && d.updatedAt is string && d.updatedAt.size() > 0
+        && d.fridges is list && d.fridges.size() == 8
+        && d.keys().hasOnly(['fridges', 'storeId', 'updatedAt']);
+    }
+
     function isValidRecord(d) {
       return hasEnvelope(d)
         && d.schemaVersion == recordSchemaVersion()
@@ -287,6 +296,20 @@ service cloud.firestore {
           && isValidMarkdown(request.resource.data);
 
         allow delete: if canWriteStock(storeId);
+      }
+
+      // -------------------------------------------------------
+      // Planogram
+      // -------------------------------------------------------
+
+      match /planogram/{planId} {
+        allow read: if isMember(storeId);
+
+        // The whole shop sees the plan; only the people who write stock change
+        // it. There is one document, `current`, and it is overwritten whole.
+        allow create, update: if canWriteStock(storeId)
+          && planId == 'current'
+          && isValidPlanogram(request.resource.data);
       }
     }
 

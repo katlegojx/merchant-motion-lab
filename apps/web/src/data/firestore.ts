@@ -28,6 +28,7 @@ import {
 } from "@refiner/contract";
 
 import { getFirebase } from "../lib/firebase";
+import { normalisePlan, type Planogram } from "../planogram/plan";
 import {
   byExpiry,
   type MarkdownRecord,
@@ -43,6 +44,8 @@ const MEMBERS = "members";
 const PRODUCTS = "products";
 const WASTE = "waste";
 const MARKDOWNS = "markdowns";
+const PLANOGRAM = "planogram";
+const PLAN_ID = "current";
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -66,6 +69,10 @@ function wasteRef(storeId: string) {
 
 function markdownsRef(storeId: string) {
   return collection(getFirebase().db, STORES, storeId, MARKDOWNS);
+}
+
+function planRef(storeId: string) {
+  return doc(getFirebase().db, STORES, storeId, PLANOGRAM, PLAN_ID);
 }
 
 /**
@@ -259,6 +266,32 @@ export function createFirestoreRepository(): ShopRepository {
 
     async removeMarkdown(storeId, productId) {
       await deleteDoc(doc(markdownsRef(storeId), productId));
+    },
+
+    watchPlanogram(storeId, onData, onError) {
+      return onSnapshot(
+        planRef(storeId),
+        (snapshot) => {
+          try {
+            onData(normalisePlan(snapshot.exists() ? snapshot.data() : null));
+          } catch (error) {
+            onError(
+              error instanceof Error ? error : new Error("Unreadable planogram."),
+            );
+          }
+        },
+        (error) => onError(error),
+      );
+    },
+
+    async savePlanogram(storeId, plan: Planogram) {
+      // One document per store: all eight fridges move together, so a plan is
+      // never half saved.
+      await setDoc(planRef(storeId), {
+        storeId,
+        fridges: plan.fridges,
+        updatedAt: nowIso(),
+      });
     },
   };
 }

@@ -12,6 +12,12 @@ import {
 } from "@refiner/contract";
 
 import {
+  emptyPlanogram,
+  normalisePlan,
+  setSlot,
+  type Planogram,
+} from "../planogram/plan";
+import {
   byExpiry,
   type MarkdownRecord,
   type Member,
@@ -29,6 +35,7 @@ type Database = {
   products: Record<string, Product[]>;
   waste: Record<string, WasteRecord[]>;
   markdowns: Record<string, MarkdownRecord[]>;
+  plans: Record<string, Planogram>;
 };
 
 type Listener = () => void;
@@ -36,7 +43,7 @@ type Listener = () => void;
 const listeners = new Set<Listener>();
 
 function blank(): Database {
-  return { stores: [], members: {}, products: {}, waste: {}, markdowns: {} };
+  return { stores: [], members: {}, products: {}, waste: {}, markdowns: {}, plans: {} };
 }
 
 function read(): Database {
@@ -51,6 +58,7 @@ function read(): Database {
       // Older demo data has neither; both default to empty.
       waste: parsed.waste ?? {},
       markdowns: parsed.markdowns ?? {},
+      plans: parsed.plans ?? {},
     };
   } catch {
     return blank();
@@ -79,6 +87,37 @@ function dateFromToday(offset: number): string {
     Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + offset),
   );
   return target.toISOString().slice(0, 10);
+}
+
+/**
+ * Fridge 1 is the Coca-Cola range, one size per shelf, top to bottom. The other
+ * seven fridges start empty. The plan carries the names and sizes itself, so a
+ * demo block reads right even where the stock line is not the same one.
+ */
+const COKE_SHELVES = [
+  "300 ml",
+  "440 ml",
+  "1.0 L",
+  "1.5 L",
+  "2.0 L",
+  "2.25 L",
+  "2.0 L bulk",
+];
+
+function demoPlanogram(): Planogram {
+  return COKE_SHELVES.reduce(
+    (plan, size, index) =>
+      setSlot(plan, 1, {
+        shelf: index + 1,
+        position: 1,
+        productId: "",
+        name: "Coca-Cola Original",
+        size,
+        facings: 1,
+        unitsPerFacing: 1,
+      }),
+    emptyPlanogram(),
+  );
 }
 
 function demoLines(): ProductInput[] {
@@ -123,6 +162,7 @@ function ensureSeeded(uid: string): void {
     ...createStoreProduct(input, { createdBy: uid, now }),
     id: newId(),
   }));
+  db.plans[storeId] = demoPlanogram();
 
   write(db);
 }
@@ -344,6 +384,24 @@ export function createLocalRepository(): ShopRepository {
       db.markdowns[storeId] = (db.markdowns[storeId] ?? []).filter(
         (entry) => entry.productId !== productId,
       );
+      write(db);
+    },
+
+    watchPlanogram(storeId, onData, onError) {
+      const emit = () => {
+        try {
+          onData(normalisePlan(read().plans[storeId]));
+        } catch (error) {
+          onError(error instanceof Error ? error : new Error("Unreadable planogram."));
+        }
+      };
+      emit();
+      return subscribe(emit);
+    },
+
+    async savePlanogram(storeId, plan) {
+      const db = read();
+      db.plans[storeId] = normalisePlan(plan);
       write(db);
     },
   };

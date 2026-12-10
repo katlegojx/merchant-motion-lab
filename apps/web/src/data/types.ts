@@ -6,6 +6,8 @@ import type {
   StoreV4,
 } from "@refiner/contract";
 
+import type { Planogram } from "../planogram/plan";
+
 /** A stored document plus the id the store assigned. */
 export type Store = StoreV4 & { id: string };
 export type Member = MemberV4 & { id: string };
@@ -110,6 +112,14 @@ export interface ShopRepository {
   ): Unsubscribe;
   setMarkdown(storeId: string, record: MarkdownRecord): Promise<void>;
   removeMarkdown(storeId: string, productId: string): Promise<void>;
+
+  /** The eight fridges, always a full plan even when nothing is stored. */
+  watchPlanogram(
+    storeId: string,
+    onData: (plan: Planogram) => void,
+    onError: (error: Error) => void,
+  ): Unsubscribe;
+  savePlanogram(storeId: string, plan: Planogram): Promise<void>;
 }
 
 export function errorMessage(error: unknown): string {
