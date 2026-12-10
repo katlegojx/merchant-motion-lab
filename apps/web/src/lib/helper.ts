@@ -12,6 +12,8 @@
 export const HELPER = {
   baseUrl: "https://text.pollinations.ai/openai",
   model: "openai",
+  /** A free service can hang. After this many ms the sheet shows its one line. */
+  timeoutMs: 20_000,
 };
 
 /** Sent with every question, and nothing else is. */
@@ -34,42 +36,55 @@ type Answer = {
 /**
  * Ask the free helper one question and return its words.
  *
- * A refused request, a body that is not JSON, or an answer that is blank all
- * throw the same error: the sheet has one plain line for every case.
+ * A refused request, a body that is not JSON, a blank answer, or a service that
+ * stays silent past `timeoutMs` all throw the same error: the sheet has one
+ * plain line for every case.
  */
 export async function askHelper(
   question: string,
   fetcher: typeof fetch = fetch,
+  timeoutMs: number = HELPER.timeoutMs,
 ): Promise<string> {
-  let response: Response;
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  // Rejects if the service does not answer in time. Racing it against the
+  // request means the wait line always ends, even if fetch never settles.
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new HelperError());
+    }, timeoutMs);
+  });
+
   try {
-    response = await fetcher(HELPER.baseUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: HELPER.model,
-        messages: [
-          { role: "system", content: HELPER_SYSTEM_PROMPT },
-          { role: "user", content: question },
-        ],
-        stream: false,
+    const response = await Promise.race([
+      fetcher(HELPER.baseUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: HELPER.model,
+          messages: [
+            { role: "system", content: HELPER_SYSTEM_PROMPT },
+            { role: "user", content: question },
+          ],
+          stream: false,
+        }),
+        signal: controller.signal,
       }),
-    });
+      timeout,
+    ]);
+
+    if (!response.ok) throw new HelperError();
+
+    const body = (await Promise.race([response.json(), timeout])) as Answer;
+    const content = body.choices?.[0]?.message?.content;
+    const answer = typeof content === "string" ? content.trim() : "";
+    if (!answer) throw new HelperError();
+    return answer;
   } catch {
     throw new HelperError();
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
   }
-
-  if (!response.ok) throw new HelperError();
-
-  let body: Answer;
-  try {
-    body = (await response.json()) as Answer;
-  } catch {
-    throw new HelperError();
-  }
-
-  const content = body.choices?.[0]?.message?.content;
-  const answer = typeof content === "string" ? content.trim() : "";
-  if (!answer) throw new HelperError();
-  return answer;
 }

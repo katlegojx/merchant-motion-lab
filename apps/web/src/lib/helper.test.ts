@@ -48,4 +48,12 @@ describe("askHelper", () => {
       askHelper("Hello", reply({ choices: [{ message: { content: "  " } }] })),
     ).rejects.toThrow("The free helper did not answer.");
   });
+
+  it("gives up when the service hangs past the time limit", async () => {
+    const hanging = vi.fn(() => new Promise<Response>(() => {})) as unknown as typeof fetch;
+
+    await expect(askHelper("Hello", hanging, 10)).rejects.toThrow(
+      "The free helper did not answer.",
+    );
+  });
 });
