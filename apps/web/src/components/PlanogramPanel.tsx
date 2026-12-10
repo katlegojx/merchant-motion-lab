@@ -3,22 +3,26 @@ import { useMemo, useState, type FormEvent } from "react";
 import type { Product } from "../data/types";
 import {
   FRIDGE_COUNT,
-  POSITION_COUNT,
-  SHELF_COUNT,
+  ROW_COUNT,
   categoryOf,
   clampFacings,
   clampUnits,
   clearSlot,
+  defaultFridgeName,
   emptyPlanogram,
+  lineCount,
+  nextPosition,
   renameFridge,
+  rowFacings,
   setSlot,
-  shelfFacings,
+  sizeLabel,
   slotAt,
+  slotsInRow,
   type PlanFridge,
   type Planogram,
   type PlanSlot,
 } from "../planogram/plan";
-import { BinIcon } from "./icons";
+import { BinIcon, PencilIcon } from "./icons";
 import { Sheet } from "./Sheet";
 
 type Props = {
@@ -28,156 +32,220 @@ type Props = {
   onSave: (plan: Planogram) => Promise<void>;
 };
 
-type Spot = { shelf: number; position: number };
+type Spot = { row: number; position: number };
 
-const SHELVES = Array.from({ length: SHELF_COUNT }, (_, index) => index + 1);
-const POSITIONS = Array.from({ length: POSITION_COUNT }, (_, index) => index + 1);
+const ROWS = Array.from({ length: ROW_COUNT }, (_, index) => index + 1);
 const FACINGS = Array.from({ length: 8 }, (_, index) => index + 1);
 
 function facingLine(count: number): string {
   return count === 1 ? "1 facing" : `${String(count)} facings`;
 }
 
+function lineText(count: number): string {
+  return count === 1 ? "1 line" : `${String(count)} lines`;
+}
+
+function headName(fridge: PlanFridge): string {
+  return fridge.name === defaultFridgeName(fridge.id) ? `F${String(fridge.id)}` : fridge.name;
+}
+
 /**
- * The eight fridges, drawn shelf by shelf. One block is one product in one
- * position; a plus is an empty position. Everything is a tap away, never a
+ * The planogram has two views. "All fridges" is the table the owner drew: one
+ * row per size, one column per fridge. A tap opens one fridge, drawn the same
+ * way, and a tap on a cell fills or changes it. Everything is a tap, never a
  * drag, because a plan is filled with one hand in a cold aisle.
  */
 export function PlanogramPanel({ plan: stored, products, canEdit, onSave }: Props) {
   const plan = stored ?? emptyPlanogram();
-  const [fridgeId, setFridgeId] = useState(1);
+  const [openId, setOpenId] = useState<number | null>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [draftName, setDraftName] = useState<string | null>(null);
 
-  const fridge = plan.fridges.find((entry) => entry.id === fridgeId) ?? plan.fridges[0]!;
+  const fridge = openId === null ? null : plan.fridges.find((entry) => entry.id === openId) ?? null;
 
   function save(next: Planogram) {
     void onSave(next);
   }
 
+  function openFridge(id: number) {
+    setOpenId(id);
+    setSpot(null);
+    setDraftName(null);
+  }
+
+  function printButton() {
+    return (
+      <button className="btn btn--ghost btn--small" type="button" onClick={() => window.print()}>
+        Print
+      </button>
+    );
+  }
+
   return (
     <div className="stack planogram">
-      <section className="card planogram__head no-print">
-        <header className="card__head">
-          <h2>Planogram</h2>
-          <button
-            className="btn btn--ghost btn--small"
-            type="button"
-            onClick={() => window.print()}
-          >
-            Print
-          </button>
-        </header>
+      {fridge === null ? (
+        <section className="card planogram__head no-print">
+          <header className="card__head">
+            <h2>Planogram</h2>
+            {printButton()}
+          </header>
 
-        <div className="fridge-pick" role="group" aria-label="Fridges">
-          {Array.from({ length: FRIDGE_COUNT }, (_, index) => index + 1).map((id) => (
+          <p className="note">
+            {FRIDGE_COUNT} fridges, one row per size. Tap a fridge to fill its lines.
+          </p>
+
+          <div className="plan-table__scroll">
+            <table className="plan-table" aria-label="Lines per fridge and size">
+              <thead>
+                <tr>
+                  <th scope="col">Size</th>
+                  {plan.fridges.map((entry) => (
+                    <th scope="col" key={entry.id}>
+                      <button
+                        type="button"
+                        className="plan-table__head"
+                        aria-label={`Open ${entry.name}`}
+                        onClick={() => openFridge(entry.id)}
+                      >
+                        {headName(entry)}
+                      </button>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {ROWS.map((row) => (
+                  <tr key={row}>
+                    <th scope="row">{sizeLabel(row)}</th>
+                    {plan.fridges.map((entry) => {
+                      const count = lineCount(entry, row);
+                      return (
+                        <td key={entry.id}>
+                          <button
+                            type="button"
+                            className={count === 0 ? "plan-count is-empty" : "plan-count"}
+                            aria-label={`${entry.name}, ${sizeLabel(row)}: ${lineText(count)}`}
+                            onClick={() => openFridge(entry.id)}
+                          >
+                            {count === 0 ? <span aria-hidden="true">–</span> : lineText(count)}
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : (
+        <>
+          <section className="card planogram__head no-print">
             <button
-              key={id}
               type="button"
-              className={id === fridge.id ? "fridge-pick__btn is-on" : "fridge-pick__btn"}
-              aria-pressed={id === fridge.id}
+              className="link planogram__back"
               onClick={() => {
-                setFridgeId(id);
+                setOpenId(null);
                 setDraftName(null);
               }}
             >
-              Fridge {id}
+              All fridges
             </button>
-          ))}
-        </div>
 
-        {draftName === null ? (
-          <div className="fridge-name">
-            <h3>{fridge.name}</h3>
-            {canEdit ? (
-              <button
-                type="button"
-                className="link"
-                aria-label={`Rename ${fridge.name}`}
-                onClick={() => setDraftName(fridge.name)}
-              >
-                Rename
-              </button>
-            ) : null}
-          </div>
-        ) : (
-          <form
-            className="fridge-rename"
-            onSubmit={(event) => {
-              event.preventDefault();
-              save(renameFridge(plan, fridge.id, draftName));
-              setDraftName(null);
-            }}
-          >
-            <input
-              value={draftName}
-              maxLength={40}
-              aria-label="Fridge name"
-              onChange={(event) => setDraftName(event.target.value)}
-            />
-            <button className="btn btn--primary btn--small" type="submit">
-              Save name
-            </button>
-            <button
-              className="btn btn--ghost btn--small"
-              type="button"
-              onClick={() => setDraftName(null)}
-            >
-              Cancel
-            </button>
-          </form>
-        )}
-
-        <p className="note">
-          {FRIDGE_COUNT} fridges · {SHELF_COUNT} shelves · {POSITION_COUNT}{" "}
-          positions a shelf. Tap a position to fill it.
-        </p>
-      </section>
-
-      <section className="card planogram__shelves no-print" aria-label={fridge.name}>
-        {SHELVES.map((shelf) => (
-          <div className="shelf" key={shelf}>
-            <div className="shelf__scroll">
-              <div className="shelf__row">
-                {POSITIONS.map((position) => {
-                  const slot = slotAt(fridge, shelf, position);
-                  const where = `shelf ${String(shelf)} position ${String(position)}`;
-                  return slot ? (
-                    <button
-                      key={position}
-                      type="button"
-                      className={`plan-block plan-block--${categoryOf(slot.name)}`}
-                      aria-label={`${slot.name} ${slot.size} on ${where}`}
-                      onClick={() => setSpot({ shelf, position })}
-                    >
-                      <span className="plan-block__name">{slot.name}</span>
-                      <span className="plan-block__size">{slot.size}</span>
-                    </button>
-                  ) : (
-                    <button
-                      key={position}
-                      type="button"
-                      className="plan-block plan-block--empty"
-                      aria-label={`Add to ${where}`}
-                      disabled={!canEdit}
-                      onClick={() => setSpot({ shelf, position })}
-                    >
-                      <span aria-hidden="true">+</span>
-                    </button>
-                  );
-                })}
+            {draftName === null ? (
+              <div className="fridge-name">
+                <h2>{fridge.name}</h2>
+                {canEdit ? (
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--small planogram__pencil"
+                    aria-label={`Rename ${fridge.name}`}
+                    onClick={() => setDraftName(fridge.name)}
+                  >
+                    <PencilIcon size={16} />
+                    <span>Rename</span>
+                  </button>
+                ) : null}
               </div>
+            ) : (
+              <form
+                className="fridge-rename"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  save(renameFridge(plan, fridge.id, draftName));
+                  setDraftName(null);
+                }}
+              >
+                <input
+                  value={draftName}
+                  maxLength={40}
+                  aria-label="Fridge name"
+                  onChange={(event) => setDraftName(event.target.value)}
+                />
+                <button className="btn btn--primary btn--small" type="submit">
+                  Save name
+                </button>
+                <button
+                  className="btn btn--ghost btn--small"
+                  type="button"
+                  onClick={() => setDraftName(null)}
+                >
+                  Cancel
+                </button>
+              </form>
+            )}
+
+            <div className="planogram__head-row">
+              <p className="note">One row per size, smallest at the top. Tap a line or a plus.</p>
+              {printButton()}
             </div>
-            <p className="shelf__label">
-              Shelf {shelf} · {facingLine(shelfFacings(fridge, shelf))}
-            </p>
-          </div>
-        ))}
-      </section>
+          </section>
+
+          <section className="card planogram__rows no-print" aria-label={fridge.name}>
+            {ROWS.map((row) => {
+              const lines = slotsInRow(fridge, row);
+              const free = nextPosition(fridge, row);
+              return (
+                <div className="fr-row" key={row}>
+                  <p className="fr-row__size">{sizeLabel(row)}</p>
+                  <div className="fr-row__grid">
+                    {lines.map((slot) => (
+                      <button
+                        key={slot.position}
+                        type="button"
+                        className={`plan-block plan-block--${categoryOf(slot.name)}`}
+                        aria-label={`${slot.name} ${slot.size} on ${sizeLabel(row)}`}
+                        onClick={() => setSpot({ row, position: slot.position })}
+                      >
+                        <span className="plan-block__name">{slot.name}</span>
+                        <span className="plan-block__size">{slot.size}</span>
+                      </button>
+                    ))}
+                    {free > 0 ? (
+                      <button
+                        type="button"
+                        className="plan-block plan-block--empty"
+                        aria-label={`Add a line to ${sizeLabel(row)}`}
+                        disabled={!canEdit}
+                        onClick={() => setSpot({ row, position: free })}
+                      >
+                        <span aria-hidden="true">+</span>
+                      </button>
+                    ) : null}
+                  </div>
+                  <p className="shelf__label">
+                    {sizeLabel(row)} · {facingLine(rowFacings(fridge, row))}
+                  </p>
+                </div>
+              );
+            })}
+          </section>
+        </>
+      )}
 
       <PrintPlan plan={plan} />
 
-      {spot ? (
+      {spot && fridge ? (
         <SlotSheet
           plan={plan}
           fridge={fridge}
@@ -202,7 +270,7 @@ type SlotSheetProps = {
   onClose: () => void;
 };
 
-/** Fill or clear one position. One product, one tap, one save. */
+/** Fill or clear one cell. One product, one tap, one save. */
 function SlotSheet({
   plan,
   fridge,
@@ -212,7 +280,7 @@ function SlotSheet({
   onSave,
   onClose,
 }: SlotSheetProps) {
-  const existing = slotAt(fridge, spot.shelf, spot.position);
+  const existing = slotAt(fridge, spot.row, spot.position);
   const [query, setQuery] = useState("");
   const [chosenId, setChosenId] = useState(existing?.productId ?? "");
   const [facings, setFacings] = useState(String(existing?.facings ?? 1));
@@ -232,7 +300,7 @@ function SlotSheet({
     event.preventDefault();
     if (!chosen) return;
     const slot: PlanSlot = {
-      shelf: spot.shelf,
+      row: spot.row,
       position: spot.position,
       productId: chosen.id,
       name: chosen.name,
@@ -246,7 +314,7 @@ function SlotSheet({
 
   return (
     <Sheet
-      title={`Shelf ${String(spot.shelf)} · Position ${String(spot.position)}`}
+      title={`${sizeLabel(spot.row)} · line ${String(spot.position)}`}
       subtitle={fridge.name}
       onClose={onClose}
     >
@@ -329,7 +397,7 @@ function SlotSheet({
               type="button"
               aria-label="Clear this position"
               onClick={() => {
-                onSave(clearSlot(plan, fridge.id, spot.shelf, spot.position));
+                onSave(clearSlot(plan, fridge.id, spot.row, spot.position));
                 onClose();
               }}
             >
@@ -343,37 +411,67 @@ function SlotSheet({
   );
 }
 
-/** The A4 sheet: all eight fridges, one fridge per page, black on white. */
+/** The A4 sheets: the overview first, then one page per filled fridge. */
 function PrintPlan({ plan }: { plan: Planogram }) {
+  const filled = plan.fridges.filter((fridge) => fridge.slots.length > 0);
+
   return (
     <div className="plan-print" aria-hidden="true">
-      {plan.fridges.map((fridge) => (
+      <section className="plan-page">
+        <h2>All fridges</h2>
+        <table className="plan-page__table">
+          <thead>
+            <tr>
+              <th scope="col">Size</th>
+              {plan.fridges.map((fridge) => (
+                <th scope="col" key={fridge.id}>
+                  {headName(fridge)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {ROWS.map((row) => (
+              <tr key={row}>
+                <th scope="row">{sizeLabel(row)}</th>
+                {plan.fridges.map((fridge) => {
+                  const count = lineCount(fridge, row);
+                  return (
+                    <td key={fridge.id}>{count === 0 ? "—" : lineText(count)}</td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      {filled.map((fridge) => (
         <section className="plan-page" key={fridge.id}>
           <h2>{fridge.name}</h2>
-          {SHELVES.map((shelf) => (
-            <div className="plan-page__shelf" key={shelf}>
-              <span className="plan-page__no">Shelf {shelf}</span>
-              <div className="plan-page__row">
-                {POSITIONS.map((position) => {
-                  const slot = slotAt(fridge, shelf, position);
-                  return slot ? (
-                    <span className="plan-page__block" key={position}>
+          {ROWS.map((row) => {
+            const lines = slotsInRow(fridge, row);
+            return (
+              <div className="plan-page__shelf" key={row}>
+                <span className="plan-page__no">{sizeLabel(row)}</span>
+                <div className="plan-page__row">
+                  {lines.map((slot) => (
+                    <span className="plan-page__block" key={slot.position}>
                       <b>{slot.name}</b>
                       <small>{slot.size}</small>
                       <small>
                         {String(slot.facings)} × {String(slot.unitsPerFacing)}
                       </small>
                     </span>
-                  ) : (
-                    <span className="plan-page__block is-empty" key={position} />
-                  );
-                })}
+                  ))}
+                  {lines.length === 0 ? <span className="plan-page__blank">No lines</span> : null}
+                </div>
+                <span className="plan-page__count">
+                  {facingLine(rowFacings(fridge, row))}
+                </span>
               </div>
-              <span className="plan-page__count">
-                {facingLine(shelfFacings(fridge, shelf))}
-              </span>
-            </div>
-          ))}
+            );
+          })}
         </section>
       ))}
     </div>

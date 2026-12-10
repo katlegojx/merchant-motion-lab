@@ -2221,10 +2221,11 @@ fieldset.field > legend {
   padding-bottom: 88px;
 }
 
+
 /* ----------------------------------------------------------- planogram */
 
 /* One soft tint for each product family. Body text is --ink on all of them, so
-   the block stays readable in every look. */
+   a cell stays readable in every look. */
 :root {
   --cat-drinks: #e2eeff;
   --cat-dairy: #fff3d2;
@@ -2252,30 +2253,30 @@ fieldset.field > legend {
   margin-bottom: 0;
 }
 
-.fridge-pick {
+.planogram__head-row {
   display: flex;
-  gap: var(--s-2);
-  overflow-x: auto;
-  padding-bottom: 2px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3);
+  flex-wrap: wrap;
 }
 
-.fridge-pick__btn {
-  flex: none;
-  padding: 8px 13px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-pill);
-  background: var(--card);
-  color: var(--ink);
-  font: inherit;
+.planogram__back {
+  justify-self: start;
+  width: auto;
   font-size: var(--fs-small);
   font-weight: 800;
-  cursor: pointer;
 }
 
-.fridge-pick__btn.is-on {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-color: var(--accent-line);
+.planogram__back::before {
+  content: "← ";
+}
+
+.planogram__pencil {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
 }
 
 .fridge-name {
@@ -2285,7 +2286,7 @@ fieldset.field > legend {
   flex-wrap: wrap;
 }
 
-.fridge-name h3 {
+.fridge-name h2 {
   font-size: var(--fs-h);
   font-weight: 900;
 }
@@ -2302,31 +2303,104 @@ fieldset.field > legend {
   min-width: 0;
 }
 
-.planogram__shelves {
-  display: grid;
-  gap: var(--s-3);
-}
-
-.shelf {
-  display: grid;
-  gap: 4px;
-}
-
-.shelf__scroll {
+/* The overview table: one row per size, one column per fridge. It scrolls
+   sideways only when the eight fridges do not fit, never hides a column. */
+.plan-table__scroll {
   overflow-x: auto;
 }
 
-/* All eight positions stay in view at every width, so a shelf never hides a
-   block behind a sideways scroll. A phone shows them in two short runs of
-   four; a tablet and a printer page show the full row of eight. */
-.shelf__row {
+.plan-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.plan-table th,
+.plan-table td {
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.plan-table thead th:first-child,
+.plan-table tbody th {
+  width: 62px;
+  padding: 6px 4px 6px 0;
+  text-align: left;
+  font-size: var(--fs-micro);
+  font-weight: 800;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.plan-table__head {
+  width: 100%;
+  padding: 8px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-micro);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.plan-table__head:hover {
+  color: var(--accent-ink);
+}
+
+.plan-count {
+  display: block;
+  width: 100%;
+  padding: 12px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-micro);
+  font-weight: 800;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.plan-count.is-empty {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.planogram__rows {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.fr-row {
+  display: grid;
+  gap: 5px;
+}
+
+.fr-row__size {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Up to eight cells stay in view at every width, so a row never hides a line
+   behind a sideways scroll. A phone shows two short runs of four, a tablet and
+   a printer page the full row of eight. */
+.fr-row__grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
+  align-items: stretch;
 }
 
 @media (min-width: 760px) {
-  .shelf__row {
+  .fr-row__grid {
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
@@ -2410,7 +2484,7 @@ fieldset.field > legend {
   letter-spacing: 0.07em;
 }
 
-/* The stock picker inside the position sheet. */
+/* The stock picker inside the cell sheet. */
 .pick-list {
   display: grid;
   gap: 6px;
@@ -2456,7 +2530,7 @@ fieldset.field > legend {
   width: auto;
 }
 
-/* The printed plan: eight pages, never on screen. */
+/* The printed plan: the overview, then one page per filled fridge. */
 .plan-print {
   display: none;
 }
@@ -2483,6 +2557,35 @@ fieldset.field > legend {
     font-weight: 900;
     text-transform: uppercase;
     color: var(--print-ink);
+  }
+
+  .plan-page__table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  .plan-page__table th,
+  .plan-page__table td {
+    padding: 2mm 1.5mm;
+    border: 0.3mm solid var(--print-ink);
+    font-size: 8pt;
+    text-align: center;
+    color: var(--print-ink);
+  }
+
+  .plan-page__table th:first-child,
+  .plan-page__table tbody th {
+    text-align: left;
+    font-size: 8pt;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .plan-page__table thead th {
+    font-size: 8pt;
+    font-weight: 900;
+    text-transform: uppercase;
   }
 
   .plan-page__shelf {
@@ -2530,8 +2633,10 @@ fieldset.field > legend {
     font-size: 6.5pt;
   }
 
-  .plan-page__block.is-empty {
-    border-style: dashed;
+  .plan-page__blank {
+    grid-column: 1 / -1;
+    font-size: 7.5pt;
+    font-style: italic;
   }
 
   .plan-page__count {
