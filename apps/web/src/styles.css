@@ -2220,3 +2220,321 @@ fieldset.field > legend {
 .shell--helper .main {
   padding-bottom: 88px;
 }
+
+/* ----------------------------------------------------------- planogram */
+
+/* One soft tint for each product family. Body text is --ink on all of them, so
+   the block stays readable in every look. */
+:root {
+  --cat-drinks: #e2eeff;
+  --cat-dairy: #fff3d2;
+  --cat-bakery: #f0e7ff;
+  --cat-produce: #e3f4e3;
+  --cat-household: #eceff2;
+  --cat-other: #f6f1e4;
+}
+
+[data-theme="dark"] {
+  --cat-drinks: #1a2b44;
+  --cat-dairy: #33290f;
+  --cat-bakery: #2a2140;
+  --cat-produce: #14301c;
+  --cat-household: #262522;
+  --cat-other: #232019;
+}
+
+.planogram__head {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.planogram__head .card__head {
+  margin-bottom: 0;
+}
+
+.fridge-pick {
+  display: flex;
+  gap: var(--s-2);
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.fridge-pick__btn {
+  flex: none;
+  padding: 8px 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fridge-pick__btn.is-on {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent-line);
+}
+
+.fridge-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+
+.fridge-name h3 {
+  font-size: var(--fs-h);
+  font-weight: 900;
+}
+
+.fridge-rename {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+
+.fridge-rename input {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+
+.planogram__shelves {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.shelf {
+  display: grid;
+  gap: 4px;
+}
+
+.shelf__scroll {
+  overflow-x: auto;
+}
+
+/* All eight positions stay in view at every width, so a shelf never hides a
+   block behind a sideways scroll. A phone shows them in two short runs of
+   four; a tablet and a printer page show the full row of eight. */
+.shelf__row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (min-width: 760px) {
+  .shelf__row {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+
+.plan-block {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 6px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plan-block__name {
+  font-size: var(--fs-micro);
+  font-weight: 800;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+.plan-block__size {
+  font-size: var(--fs-micro);
+  line-height: 1.2;
+  color: var(--ink-soft);
+}
+
+.plan-block--empty {
+  align-items: center;
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.plan-block--empty:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.plan-block--drinks {
+  background: var(--cat-drinks);
+}
+
+.plan-block--dairy {
+  background: var(--cat-dairy);
+}
+
+.plan-block--bakery {
+  background: var(--cat-bakery);
+}
+
+.plan-block--produce {
+  background: var(--cat-produce);
+}
+
+.plan-block--household {
+  background: var(--cat-household);
+}
+
+.plan-block--other {
+  background: var(--cat-other);
+}
+
+.shelf__label {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-micro);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+/* The stock picker inside the position sheet. */
+.pick-list {
+  display: grid;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.pick {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: 9px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pick.is-on {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.pick__name {
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.pick__size {
+  font-size: var(--fs-micro);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.planogram__bin {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+}
+
+/* The printed plan: eight pages, never on screen. */
+.plan-print {
+  display: none;
+}
+
+@media print {
+  .plan-print {
+    display: block;
+  }
+
+  .plan-page {
+    color: var(--print-ink);
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .plan-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .plan-page h2 {
+    margin: 0 0 4mm;
+    font-size: 15pt;
+    font-weight: 900;
+    text-transform: uppercase;
+    color: var(--print-ink);
+  }
+
+  .plan-page__shelf {
+    display: grid;
+    gap: 1mm;
+    margin-bottom: 3.5mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .plan-page__no {
+    font-size: 8pt;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .plan-page__row {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 1.5mm;
+  }
+
+  .plan-page__block {
+    display: grid;
+    gap: 0.5mm;
+    align-content: start;
+    min-height: 13mm;
+    padding: 1.5mm;
+    border: 0.3mm solid var(--print-ink);
+    border-radius: 0;
+    background: var(--print-paper);
+    color: var(--print-ink);
+    font-size: 7pt;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  .plan-page__block b {
+    font-size: 7.5pt;
+    text-transform: uppercase;
+  }
+
+  .plan-page__block small {
+    font-size: 6.5pt;
+  }
+
+  .plan-page__block.is-empty {
+    border-style: dashed;
+  }
+
+  .plan-page__count {
+    font-size: 7pt;
+  }
+}

@@ -14,10 +14,12 @@ import { HelperChat } from "./components/HelperChat";
 import { LessonCard } from "./components/LessonCard";
 import { MarkdownSheet } from "./components/MarkdownSheet";
 import { OfflineStrip } from "./components/OfflineStrip";
+import { PlanogramPanel } from "./components/PlanogramPanel";
 import { ShelfTags } from "./components/ShelfTags";
 import { WriteOffSheet } from "./components/WriteOffSheet";
 import {
   AddIcon,
+  PlanogramIcon,
   ReportIcon,
   SettingsIcon,
   StockIcon,
@@ -57,6 +59,7 @@ import { mergeInput } from "./lib/duplicates";
 import { friendlyError } from "./lib/errors";
 import { formatMoney } from "./lib/format";
 import { buildWasteRecord } from "./money/waste";
+import type { Planogram } from "./planogram/plan";
 import { getFirebase } from "./lib/firebase";
 import { APP_NAME, applyShopPolicy } from "./settings/settings";
 import { useSettings } from "./settings/useSettings";
@@ -75,7 +78,14 @@ export type Session = {
   mode: "firestore" | "local";
 };
 
-type Tab = "today" | "stock" | "add" | "report" | "team" | "settings";
+type Tab =
+  | "today"
+  | "stock"
+  | "planogram"
+  | "add"
+  | "report"
+  | "team"
+  | "settings";
 
 const TABS: {
   id: Tab;
@@ -84,6 +94,7 @@ const TABS: {
 }[] = [
   { id: "today", label: "Today", Icon: TodayIcon },
   { id: "stock", label: "Stock", Icon: StockIcon },
+  { id: "planogram", label: "Planogram", Icon: PlanogramIcon },
   { id: "add", label: "Add", Icon: AddIcon },
   { id: "report", label: "Report", Icon: ReportIcon },
   { id: "team", label: "Team", Icon: TeamIcon },
@@ -122,6 +133,7 @@ export default function App() {
   const [products, setProducts] = useState<Product[]>([]);
   const [waste, setWaste] = useState<WasteRecord[]>([]);
   const [markdowns, setMarkdowns] = useState<MarkdownRecord[]>([]);
+  const [plan, setPlan] = useState<Planogram | null>(null);
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   const [sheetBusy, setSheetBusy] = useState(false);
   const [helperOpen, setHelperOpen] = useState(false);
@@ -216,6 +228,7 @@ export default function App() {
       setProducts([]);
       setWaste([]);
       setMarkdowns([]);
+      setPlan(null);
       return;
     }
 
@@ -248,6 +261,11 @@ export default function App() {
       setMarkdowns,
       (caught) => setError(friendlyError(caught)),
     );
+    const offPlan = repository.watchPlanogram(
+      storeId,
+      setPlan,
+      (caught) => setError(friendlyError(caught)),
+    );
 
     return () => {
       offStore();
@@ -255,6 +273,7 @@ export default function App() {
       offProducts();
       offWaste();
       offMarkdowns();
+      offPlan();
     };
   }, [repository, storeId]);
 
@@ -508,6 +527,18 @@ export default function App() {
     setTab("add");
   }
 
+  /** One tap on the plan writes all eight fridges, so it saves the whole plan. */
+  async function savePlan(next: Planogram) {
+    if (!repository || !storeId) return;
+    setPlan(next);
+    try {
+      await repository.savePlanogram(storeId, next);
+      noteChange();
+    } catch (caught) {
+      setError(friendlyError(caught));
+    }
+  }
+
   /* ------------------------------------------------------ the money jobs */
 
   /**
@@ -632,6 +663,7 @@ export default function App() {
     setProducts([]);
     setWaste([]);
     setMarkdowns([]);
+    setPlan(null);
     setSheet(null);
     setTagsFor(null);
       setProductsLoaded(false);
@@ -857,6 +889,15 @@ export default function App() {
                 onPull={(product) => setSheet({ kind: "writeoff", product })}
                 onMarkdown={(product) => setSheet({ kind: "markdown", product })}
                 onTags={() => setTagsFor("all")}
+              />
+            ) : null}
+
+            {tab === "planogram" ? (
+              <PlanogramPanel
+                plan={plan}
+                products={products}
+                canEdit={can(role, "writeStock")}
+                onSave={savePlan}
               />
             ) : null}
 

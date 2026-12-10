@@ -41,6 +41,24 @@ export function StockIcon({ size = 20 }: IconProps): ReactElement {
   );
 }
 
+export function PlanogramIcon({ size = 20 }: IconProps): ReactElement {
+  return (
+    <svg {...base(size)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="5" y="2.5" width="14" height="19" rx="2.5" />
+      <path d="M5 8h14M5 13.5h14M5 19h14M12 2.5v16.5" />
+    </svg>
+  );
+}
+
+export function BinIcon({ size = 20 }: IconProps): ReactElement {
+  return (
+    <svg {...base(size)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13" />
+      <path d="M10.5 11v5M13.5 11v5" />
+    </svg>
+  );
+}
+
 export function AddIcon({ size = 20 }: IconProps): ReactElement {
   return (
     <svg {...base(size)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
