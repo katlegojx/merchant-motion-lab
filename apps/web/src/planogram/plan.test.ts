@@ -3,28 +3,29 @@ import { describe, expect, it } from "vitest";
 import {
   clearSlot,
   emptyPlanogram,
+  lineCount,
   normalisePlan,
+  rowFacings,
   setSlot,
-  shelfFacings,
   slotAt,
 } from "./plan";
 
 const milk = {
-  shelf: 2,
+  row: 2,
   position: 3,
   productId: "p1",
   name: "Clover Full Cream Milk",
-  size: "1L",
+  size: "1 L",
   facings: 2,
   unitsPerFacing: 6,
 };
 
 describe("planogram rules", () => {
-  it("fills a position and reads it back", () => {
+  it("adds a cell and reads it back", () => {
     const plan = setSlot(emptyPlanogram(), 1, milk);
-    const fridge = plan.fridges[0];
+    const fridge = plan.fridges[0]!;
 
-    expect(slotAt(fridge!, 2, 3)).toMatchObject({
+    expect(slotAt(fridge, 2, 3)).toMatchObject({
       name: "Clover Full Cream Milk",
       facings: 2,
     });
@@ -32,7 +33,7 @@ describe("planogram rules", () => {
     expect(plan.fridges[1]?.slots).toHaveLength(0);
   });
 
-  it("clears one position and leaves its neighbours alone", () => {
+  it("clears one cell and leaves its neighbours alone", () => {
     const filled = setSlot(
       setSlot(emptyPlanogram(), 1, milk),
       1,
@@ -44,20 +45,30 @@ describe("planogram rules", () => {
     expect(slotAt(cleared.fridges[0]!, 2, 4)?.name).toBe("Albany Bread");
   });
 
-  it("counts the facings on each shelf", () => {
+  it("counts the facings in each size row", () => {
     let plan = setSlot(emptyPlanogram(), 1, milk);
     plan = setSlot(plan, 1, { ...milk, position: 5, facings: 3 });
-    plan = setSlot(plan, 1, { ...milk, shelf: 3, position: 1, facings: 4 });
+    plan = setSlot(plan, 1, { ...milk, row: 3, position: 1, facings: 4 });
 
     const fridge = plan.fridges[0]!;
-    expect(shelfFacings(fridge, 2)).toBe(5);
-    expect(shelfFacings(fridge, 3)).toBe(4);
-    expect(shelfFacings(fridge, 1)).toBe(0);
+    expect(rowFacings(fridge, 2)).toBe(5);
+    expect(rowFacings(fridge, 3)).toBe(4);
+    expect(rowFacings(fridge, 1)).toBe(0);
   });
 
-  it("drops a stored position outside the fridge", () => {
+  it("counts the lines of each fridge and size for the overview", () => {
+    let plan = setSlot(emptyPlanogram(), 1, milk);
+    plan = setSlot(plan, 1, { ...milk, position: 5, name: "Yoghurt" });
+    plan = setSlot(plan, 2, { ...milk, row: 1, position: 1, name: "Coke" });
+
+    expect(lineCount(plan.fridges[0]!, 2)).toBe(2);
+    expect(lineCount(plan.fridges[0]!, 1)).toBe(0);
+    expect(lineCount(plan.fridges[1]!, 1)).toBe(1);
+  });
+
+  it("drops a stored cell outside the fridge", () => {
     const plan = normalisePlan({
-      fridges: [{ id: 1, name: "DAIRY", slots: [{ ...milk, shelf: 9 }] }],
+      fridges: [{ id: 1, name: "DAIRY", slots: [{ ...milk, row: 9 }] }],
     });
 
     expect(plan.fridges[0]?.name).toBe("DAIRY");
