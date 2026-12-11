@@ -32,7 +32,7 @@ export function WastePanel({ records, now, currency }: Props) {
 
       {report.count === 0 ? (
         <p className="alert alert--soft">
-          Nothing written off this week. When you pull a line, the reason and the
+          Nothing pulled this week. When you pull a line, the reason and the
           money land here.
         </p>
       ) : (
@@ -44,7 +44,7 @@ export function WastePanel({ records, now, currency }: Props) {
               <small>this week</small>
             </div>
             <div className="stat">
-              <span className="stat__label">Write-offs</span>
+              <span className="stat__label">Pulled lines</span>
               <b>{report.count}</b>
               <small>{report.count === 1 ? "line pulled" : "lines pulled"}</small>
             </div>

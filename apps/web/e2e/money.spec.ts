@@ -25,7 +25,7 @@ test("money: a write-off with a reason lowers the stock and lands in the report"
 
   const sheet = page.locator(".sheet");
   await expect(sheet).toContainText("Pull this line");
-  await expect(sheet.getByLabel("Quantity to pull")).toHaveValue("4");
+  await expect(sheet.getByLabel("Units to pull")).toHaveValue("4");
   // 4 × R22.00 cost price, before anyone confirms.
   await expect(sheet.locator(".costbox")).toContainText("R88.00");
 

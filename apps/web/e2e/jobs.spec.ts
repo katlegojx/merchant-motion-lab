@@ -22,8 +22,8 @@ test("job: add an item to the shelf", async ({ page }) => {
   await page.getByLabel("Quantity").fill("4");
   await page.getByLabel("Cost price").fill("10");
   await page.getByLabel("Shelf price").fill("15");
-  await page.getByLabel("Expiry date").fill("2027-01-15");
-  await page.getByRole("button", { name: "Add to stock" }).click();
+  await page.getByLabel("Use by date").fill("2027-01-15");
+  await page.getByRole("button", { name: "Save product" }).click();
 
   await expect(page.locator(".alert--ok")).toContainText("Added Test Rusks.");
   await expect(page.locator(".nav__item.is-active")).toHaveText("Stock");
@@ -71,7 +71,7 @@ test("job: edit an item", async ({ page }) => {
   await expect(page.locator(".form h2")).toHaveText("Edit line");
 
   await page.getByLabel("Quantity").fill("9");
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("button", { name: "Save product" }).click();
 
   // Editing is undoable now, so the news is on the undo bar.
   await expect(page.locator(".undobar")).toContainText(

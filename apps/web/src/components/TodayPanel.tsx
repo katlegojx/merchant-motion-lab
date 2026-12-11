@@ -55,14 +55,14 @@ export function TodayPanel({
       <section className="card" aria-label="Today at a glance">
         <div className="stats stats--today">
           <div className={expiringToday > 0 ? "stat stat--danger" : "stat"}>
-            <span className="stat__label">Expiring today</span>
+            <span className="stat__label">Use by today</span>
             <b>{expiringToday}</b>
             <small>{expiringToday > 0 ? "act before close" : "nothing today"}</small>
           </div>
           <div className={low > 0 ? "stat stat--warn" : "stat"}>
             <span className="stat__label">Low stock</span>
             <b>{low}</b>
-            <small>at or below the low line</small>
+            <small>at or below the low number</small>
           </div>
           <div className="stat stat--dark">
             <span className="stat__label">Stock lines</span>
@@ -95,7 +95,7 @@ export function TodayPanel({
         ) : tasks.length === 0 ? (
           <p className="empty">
             Nothing needs you right now. Every date is more than a week away and
-            every count is above the low line.
+            every count is above the low number.
           </p>
         ) : (
           <ul className="tasks">

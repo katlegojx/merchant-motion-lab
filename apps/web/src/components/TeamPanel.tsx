@@ -23,7 +23,7 @@ export function TeamPanel({ ownerId, me, members, error, onAdd, onRole, onRemove
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = uid.trim();
-    if (!trimmed) return setLocalError("Paste the person's account id.");
+    if (!trimmed) return setLocalError("Paste the person's sign-in code.");
     if (trimmed === me) return setLocalError("You are already the owner.");
     if (members.some((member) => member.uid === trimmed)) {
       return setLocalError("That person is already on the team — change their role below.");
@@ -130,7 +130,7 @@ export function TeamPanel({ ownerId, me, members, error, onAdd, onRole, onRemove
 
         <form className="team__form" onSubmit={submit}>
           <label className="field grow">
-            <span>Person's account id</span>
+            <span>Person's sign-in code</span>
             <input
               value={uid}
               onChange={(event) => setUid(event.target.value)}
@@ -138,8 +138,8 @@ export function TeamPanel({ ownerId, me, members, error, onAdd, onRole, onRemove
               maxLength={128}
             />
             <small className="muted small">
-              Ask them to sign up, then send you the id shown under Owner on
-              this screen. Paste it exactly.
+              Ask them to sign up. Then ask them for the code shown under Owner
+              on this screen. Paste it here.
             </small>
           </label>
           <label className="field">
@@ -148,8 +148,8 @@ export function TeamPanel({ ownerId, me, members, error, onAdd, onRole, onRemove
               value={role}
               onChange={(event) => setRole(event.target.value as MemberRole)}
             >
-              <option value="staff">Staff — read only</option>
-              <option value="manager">Manager — run the shelf</option>
+              <option value="staff">Staff can only look</option>
+              <option value="manager">Manager can change the shelf</option>
             </select>
           </label>
           <button className="btn btn--primary" type="submit" disabled={busy}>

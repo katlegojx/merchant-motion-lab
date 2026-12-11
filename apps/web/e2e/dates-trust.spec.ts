@@ -29,7 +29,7 @@ test("dates: a chip sets the date, the tag changes and the weekly save count goe
   await expect(sheet).toContainText("Use the date on the case.");
   await sheet.getByRole("button", { name: "Today" }).click();
   await expect(sheet.locator(".dateline")).toHaveText("Expires 11 Dec");
-  await sheet.getByRole("button", { name: "Save" }).click();
+  await sheet.getByRole("button", { name: "Save count" }).click();
 
   // The tag tells the truth: today is a day to check.
   await expect(page.locator(".sheet")).toHaveCount(0);
@@ -47,7 +47,7 @@ test("dates: a chip sets the date, the tag changes and the weekly save count goe
     .getByRole("button", { name: "Clover Full Cream Milk", exact: true })
     .click();
   await page.locator(".sheet").getByRole("button", { name: "Not sure" }).click();
-  await page.locator(".sheet").getByRole("button", { name: "Save" }).click();
+  await page.locator(".sheet").getByRole("button", { name: "Save count" }).click();
 
   await expect(row.locator(".pill")).toHaveText("Date missing");
   await expect(row.locator(".pill--muted")).toHaveCount(1);

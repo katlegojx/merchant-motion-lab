@@ -136,7 +136,7 @@ export function CountSheet({
         </p>
 
         <fieldset className="field">
-          <legend>Expiry date</legend>
+          <legend>Use by date</legend>
           <div className="chips">
             {DATE_CHOICES.map((choice) => (
               <button
@@ -153,7 +153,7 @@ export function CountSheet({
           <p className={isDateMissing(expiry) ? "dateline is-missing" : "dateline"}>
             {isDateMissing(expiry)
               ? "Date missing"
-              : `Expires ${shortDate(expiry)}`}
+              : `Use by ${shortDate(expiry)}`}
           </p>
           <p className="field__hint">Use the date on the case.</p>
           {!isDateMissing(expiry) ? (
@@ -162,7 +162,7 @@ export function CountSheet({
               className="link"
               onClick={() => setExpiry("")}
             >
-              Date looks wrong
+              The date is wrong
             </button>
           ) : null}
         </fieldset>
@@ -173,7 +173,7 @@ export function CountSheet({
           onClick={() => onSave(count, expiry)}
           disabled={busy || !changed}
         >
-          Save
+          Save count
         </button>
       </div>
     </Sheet>

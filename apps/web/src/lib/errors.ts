@@ -6,7 +6,7 @@
 const PLAIN: [RegExp, string][] = [
   [
     /permission|insufficient|PERMISSION_DENIED/i,
-    "The store rules refused that change. Ask the owner to check your role.",
+    "You cannot make this change. Ask the owner to check your role.",
   ],
   [
     /unavailable|network|offline|unreachable|could not reach/i,

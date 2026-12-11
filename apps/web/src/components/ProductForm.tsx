@@ -193,7 +193,7 @@ export function ProductForm({
     }
     // An empty date is the honest "Not sure", set by its chip.
     if (form.expiry.trim() && parseCalendarDate(form.expiry) === null) {
-      setError("Pick a real expiry date (YYYY-MM-DD), or tap Not sure.");
+      setError("That date is not a real date. Tap a date chip.");
       return;
     }
     if (sizePick === OTHER && !sizeValue) {
@@ -224,7 +224,7 @@ export function ProductForm({
     // A merge only needs the quantity. A blank date keeps the saved date.
     if (form.expiry.trim() && parseCalendarDate(form.expiry) === null) {
       setError(
-        "Pick a real expiry date (YYYY-MM-DD), or leave it blank to keep the saved date.",
+        "That date is not a real date. Leave it blank to keep the saved date.",
       );
       return;
     }
@@ -364,7 +364,7 @@ export function ProductForm({
           ) : null}
         </div>
         <label className="field">
-          <span>Quantity</span>
+          <span>Units</span>
           <input
             type="number"
             inputMode="numeric"
@@ -399,10 +399,10 @@ export function ProductForm({
           />
         </label>
         <div className="field">
-          <span>Expiry date</span>
+          <span>Use by date</span>
           <input
             type="date"
-            aria-label="Expiry date"
+            aria-label="Use by date"
             value={form.expiry}
             onChange={(event) => set("expiry", event.target.value)}
           />
@@ -444,13 +444,13 @@ export function ProductForm({
           <p>
             <b>{duplicate.name}</b>
             {duplicate.size ? ` ${duplicate.size}` : ""} already has barcode{" "}
-            {duplicate.barcode}:             {duplicate.qty} in stock, expires{" "}
-            {duplicate.expiry ? shortDate(duplicate.expiry) : "date missing"}.
+            {duplicate.barcode}:             {duplicate.qty} in stock, use by{" "}
+            {duplicate.expiry ? shortDate(duplicate.expiry) : "a date we do not have"}.
           </p>
           <p>
             Merge the quantity into that line and it becomes{" "}
-            {mergedPreview.qty} in stock, expiring{" "}
-            {mergedPreview.expiry ? shortDate(mergedPreview.expiry) : "no known date"}.
+            {mergedPreview.qty} in stock, use by{" "}
+            {mergedPreview.expiry ? shortDate(mergedPreview.expiry) : "a date we do not have"}.
             Its name, size and prices stay. Or add it as a second line:
             use the Add to stock button below.
           </p>
@@ -467,19 +467,19 @@ export function ProductForm({
 
       {form.buy || form.sell ? (
         <p className="note">
-          Margin per unit: <b>{formatMoney(margin, currency)}</b>
+          Profit per unit: <b>{formatMoney(margin, currency)}</b>
           {margin < 0 ? " — selling below cost." : ""}
         </p>
       ) : null}
 
       {error ? <p className="alert alert--error">{error}</p> : null}
       {saved && !error ? (
-        <p className="alert alert--ok">Saved at generation 4.</p>
+        <p className="alert alert--ok">Product saved.</p>
       ) : null}
 
       <div className="form__actions">
         <button className="btn btn--primary" type="submit" disabled={busy}>
-          {busy ? "Saving…" : editing ? "Save changes" : "Add to stock"}
+          {busy ? "Saving…" : "Save product"}
         </button>
         <button
           className="btn btn--ghost"

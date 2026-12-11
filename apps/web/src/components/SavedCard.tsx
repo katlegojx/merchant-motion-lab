@@ -21,8 +21,8 @@ export function SavedCard({ figure, currency }: Props) {
         <>
           <p className="savedcard__num">{formatMoney(figure.value, currency)}</p>
           <p className="note">
-            From {figure.counts} counts and {figure.markdowns} markdowns this
-            week.
+            From {figure.counts} counts and {figure.markdowns} marked-down lines
+            this week.
           </p>
         </>
       ) : (

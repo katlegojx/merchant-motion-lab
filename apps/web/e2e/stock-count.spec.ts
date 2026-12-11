@@ -34,7 +34,7 @@ test("stock: a tap on a row, two taps on plus, Save, then a reload keeps the cou
   await plus.click();
   await expect(sheet.locator(".countbox__num")).toHaveText("8");
 
-  await sheet.getByRole("button", { name: "Save" }).click();
+  await sheet.getByRole("button", { name: "Save count" }).click();
 
   // The panel closes, the row shows the new count, the undo bar is up.
   await expect(page.locator(".sheet")).toHaveCount(0);

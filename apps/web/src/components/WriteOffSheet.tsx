@@ -91,18 +91,18 @@ export function WriteOffSheet({
         ) : null}
 
         <label className="field">
-          <span>Quantity to pull</span>
+          <span>Units to pull</span>
           <input
             type="number"
             inputMode="numeric"
             min={1}
             max={product.qty}
             value={quantity}
-            aria-label="Quantity to pull"
+            aria-label="Units to pull"
             onChange={(event) => setQuantity(event.target.value)}
           />
           <small className="field__hint">
-            The whole line is {String(product.qty)}.
+            This line has {String(product.qty)} units.
             {validQuantity === null ? " Pull between 1 and that number." : ""}
           </small>
         </label>

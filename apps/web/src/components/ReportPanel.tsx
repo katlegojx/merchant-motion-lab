@@ -85,7 +85,7 @@ export function ReportPanel({
 
       <section className="card">
         <header className="card__head">
-          <h2>Manager report</h2>
+          <h2>Store report</h2>
           <span className="muted small">
             {address ? `${address} · ` : ""}generated from {products.length} lines
           </span>
@@ -111,7 +111,7 @@ export function ReportPanel({
             type="button"
             onClick={() => downloadCsv(products, now, storeName)}
           >
-            Export CSV
+            Export file
           </button>
         </div>
         {copied ? <p className="alert alert--ok">{copied}</p> : null}

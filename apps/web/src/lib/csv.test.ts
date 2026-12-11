@@ -45,7 +45,7 @@ describe("toCsv", () => {
   it("writes the header and one row per line", () => {
     const rows = toCsv([product()], NOW).split("\n");
     expect(rows[0]).toBe(
-      "Barcode,Name,Size,Qty,Buy,Sell,Expiry,Status,Note",
+      "Barcode,Name,Size,Units,Cost price,Shelf price,Use by date,Status,Note",
     );
     expect(rows).toHaveLength(2);
     expect(rows[1]).toBe(

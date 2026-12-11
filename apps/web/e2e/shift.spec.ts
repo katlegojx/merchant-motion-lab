@@ -23,7 +23,7 @@ test("shift: three jobs at the top, a tick moves the count", async ({ page }) =>
     .getByRole("button", { name: "Clover Full Cream Milk", exact: true })
     .click();
   await page.locator(".sheet").getByRole("button", { name: "Not sure" }).click();
-  await page.locator(".sheet").getByRole("button", { name: "Save" }).click();
+  await page.locator(".sheet").getByRole("button", { name: "Save count" }).click();
   await expect(page.locator(".sheet")).toHaveCount(0);
 
   await openTab(page, "Today");

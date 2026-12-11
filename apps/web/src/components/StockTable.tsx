@@ -146,8 +146,8 @@ export function StockTable({
             onChange={(event) => setSort(event.target.value as Sort)}
             aria-label="Sort stock"
           >
-            <option value="expiry">Soonest expiry</option>
-            <option value="qty">Lowest quantity</option>
+            <option value="expiry">Use by date first</option>
+            <option value="qty">Fewest units</option>
             <option value="name">Name A–Z</option>
           </select>
         </div>
@@ -183,14 +183,14 @@ export function StockTable({
               : "No lines match this view. Clear the search, or pick All lines."}
           </p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap table-wrap--stack">
             <table>
               <thead>
                 <tr>
                   <th>Product</th>
-                  <th>Qty</th>
-                  <th>Expiry</th>
-                  <th>Status</th>
+                  <th>Units</th>
+                  <th>Use by date</th>
+                  <th>Date</th>
                   {canEdit || canDelete ? <th aria-label="Actions" /> : null}
                 </tr>
               </thead>
@@ -248,7 +248,7 @@ export function StockTable({
                           />
                         ) : null}
                       </td>
-                      <td>
+                      <td data-label="Units">
                         <span
                           className={
                             isLowStock(product.qty) ? "qty qty--low" : "qty"
@@ -257,12 +257,12 @@ export function StockTable({
                           {product.qty}
                         </span>
                       </td>
-                      <td>
+                      <td data-label="Use by date">
                         <span className="nowrap">
                           {product.expiry ? shortDate(product.expiry) : "—"}
                         </span>
                       </td>
-                      <td>
+                      <td data-label="Date">
                         <span className="nowrap">
                           <span className={`dot dot--${badge.tone}`} />{" "}
                           <span className={`pill pill--${badge.tone}`}>

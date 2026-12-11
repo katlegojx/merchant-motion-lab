@@ -90,7 +90,7 @@ export function AuthScreen({ onSession }: Props) {
           </span>
           <div>
             <h1>{APP_NAME}</h1>
-            <p>Stock &amp; expiry control</p>
+            <p>Stock and use by dates</p>
           </div>
         </div>
 

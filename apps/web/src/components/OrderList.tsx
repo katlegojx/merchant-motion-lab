@@ -57,7 +57,7 @@ export function OrderList({ products, saves, now, shopName, onBack }: Props) {
         {lines.length === 0 ? (
           <p className="empty">Nothing to order now.</p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap table-wrap--stack">
             <table className="order-table">
               <thead>
                 <tr>
@@ -73,13 +73,15 @@ export function OrderList({ products, saves, now, shopName, onBack }: Props) {
                   <tr key={line.id}>
                     <th scope="row">{line.name}</th>
                     <td>{line.size || "—"}</td>
-                    <td className="order-table__num">{line.qty}</td>
+                    <td className="order-table__num" data-label="Now">
+                      {line.qty}
+                    </td>
                     {line.usage.enough ? (
                       <>
-                        <td className="order-table__num">
+                        <td className="order-table__num" data-label="Use a day">
                           {line.usage.perDay}
                         </td>
-                        <td className="order-table__num">
+                        <td className="order-table__num" data-label="Buy for 7 days">
                           {line.usage.buy7}
                         </td>
                       </>

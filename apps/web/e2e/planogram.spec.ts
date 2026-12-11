@@ -6,6 +6,13 @@ async function openDemo(page: Page): Promise<void> {
   await expect(page.locator(".nav")).toBeVisible();
 }
 
+async function tickCellAndSave(page: Page, fridgeId: string, shelf: string, position: number): Promise<void> {
+  await page.getByRole("button", { name: `Fridge ${fridgeId}` }).click();
+  const label = page.getByLabel(`shelf ${shelf} position ${position}`).first();
+  await label.click();
+  await page.getByRole("button", { name: "All fridges" }).click();
+}
+
 test("planogram: fill a cell and the count changes in the fridge and the overview", async ({
   page,
 }) => {
@@ -60,4 +67,14 @@ test("planogram: fill a cell and the count changes in the fridge and the overvie
   await expect(rows.locator(".fr-row").nth(2).locator(".shelf__label")).toHaveText(
     "1 L · 0 facings",
   );
+});
+
+test('planogram: tick checkbox and reload preserves the tick', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole("button", { name: "Planogram", exact: true }).click();
+  await page.getByRole("button", { name: "Fridge F1" }).click();
+  const checkbox = page.getByRole("checkbox");
+  await checkbox.check();
+  await page.getByRole("button", { name: "All fridges" }).click();
+  await expect(checkbox).toBeChecked();
 });

@@ -3381,3 +3381,172 @@ fieldset.field > legend {
     font-weight: 700;
   }
 }
+
+/* ------------------------------------------------------------- the tour */
+
+.tour {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  border: 2px solid var(--accent-line);
+  border-radius: var(--r-lg);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.tour__count {
+  margin: 0;
+  font-size: var(--fs-micro);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.tour__pic {
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--card-2);
+}
+
+.tour__frame {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.tour__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  padding: 6px 12px;
+  border: 1.5px solid var(--accent-line);
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--fs-small);
+  font-weight: 800;
+}
+
+.tour__line-1,
+.tour__line-2 {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.tour__line-1 {
+  width: 70%;
+}
+
+.tour__line-2 {
+  width: 45%;
+}
+
+.tour__line {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.tour__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+
+.tour__actions .btn {
+  width: auto;
+}
+
+.tour__actions .link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ------------------------------------------------- large text, narrow */
+
+/* At Large and Extra large the tabs wrap instead of running off the side. */
+@media screen and (max-width: 720px) {
+  [data-text="large"] .nav,
+  [data-text="xlarge"] .nav {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+
+/* A table becomes one card per row, so nothing scrolls sideways. */
+@media screen and (max-width: 720px) {
+  [data-text="large"] .table-wrap--stack,
+  [data-text="xlarge"] .table-wrap--stack {
+    overflow-x: visible;
+  }
+
+  [data-text="large"] .table-wrap--stack thead,
+  [data-text="xlarge"] .table-wrap--stack thead {
+    display: none;
+  }
+
+  [data-text="large"] .table-wrap--stack table,
+  [data-text="xlarge"] .table-wrap--stack table,
+  [data-text="large"] .table-wrap--stack tbody,
+  [data-text="xlarge"] .table-wrap--stack tbody {
+    display: block;
+    width: 100%;
+  }
+
+  [data-text="large"] .table-wrap--stack tr,
+  [data-text="xlarge"] .table-wrap--stack tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-2) var(--s-3);
+    padding: var(--s-3) var(--s-4);
+    border-bottom: 1px solid var(--line);
+  }
+
+  [data-text="large"] .table-wrap--stack td,
+  [data-text="xlarge"] .table-wrap--stack td,
+  [data-text="large"] .table-wrap--stack tbody th,
+  [data-text="xlarge"] .table-wrap--stack tbody th {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  [data-text="large"] .table-wrap--stack td:first-child,
+  [data-text="xlarge"] .table-wrap--stack td:first-child,
+  [data-text="large"] .table-wrap--stack tbody th,
+  [data-text="xlarge"] .table-wrap--stack tbody th,
+  [data-text="large"] .table-wrap--stack td:last-child,
+  [data-text="xlarge"] .table-wrap--stack td:last-child {
+    grid-column: 1 / -1;
+  }
+
+  [data-text="large"] .table-wrap--stack td[data-label]::before,
+  [data-text="xlarge"] .table-wrap--stack td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  [data-text="large"] .table-wrap--stack .row-actions,
+  [data-text="xlarge"] .table-wrap--stack .row-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}

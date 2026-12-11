@@ -15,8 +15,8 @@ test("lists: a category picked from the dropdown stays with the line", async ({
   await page.getByLabel("Product name").fill("Test Yoghurt");
   await page.getByLabel("Size").selectOption("1 L");
   await page.getByLabel("Category").selectOption("Dairy");
-  await page.getByLabel("Expiry date").fill("2027-03-01");
-  await page.getByRole("button", { name: "Add to stock" }).click();
+  await page.getByLabel("Use by date").fill("2027-03-01");
+  await page.getByRole("button", { name: "Save product" }).click();
 
   await expect(page.locator(".alert--ok")).toContainText("Added Test Yoghurt.");
   await expect(page.locator("tbody tr", { hasText: "Test Yoghurt" })).toHaveCount(1);
