@@ -3048,3 +3048,191 @@ fieldset.field > legend {
 .shift-job.is-done .shift-job__body strong {
   color: var(--ink-soft);
 }
+
+/* ------------------------------------------------------------ shelf check */
+
+.planogram__lastcheck {
+  margin: var(--s-2) 0 0;
+}
+
+.planogram__lastcheck .link {
+  text-align: left;
+}
+
+/* Where you are in the walk: the four marks of this fridge in a small map. */
+.checkmap {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.checkmap__cell {
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid var(--line);
+  background: var(--card-2);
+}
+
+.checkmap__cell.is-full {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+.checkmap__cell.is-gap {
+  background: var(--warn);
+  border-color: var(--warn);
+}
+
+.checkmap__cell.is-wrong {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
+.checkmap__cell.is-now {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.check-walk__where {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.check-cell {
+  display: grid;
+  gap: 2px;
+  padding: var(--s-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--card-2);
+}
+
+.check-cell__row {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.check-cell__name {
+  margin: 0;
+  font-size: var(--fs-h);
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+
+.check-cell__name.is-empty {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.check-actions {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.check-actions__ask {
+  margin: 0;
+  font-weight: 800;
+}
+
+/* A thumb-sized target, full width, one hand. */
+.check-btn {
+  appearance: none;
+  width: 100%;
+  min-height: 64px;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.check-btn:active {
+  transform: translateY(1px);
+}
+
+.check-btn--full {
+  background: var(--ok-soft);
+  border-color: var(--ok);
+  color: var(--ok-ink);
+}
+
+.check-btn--gap {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--warn-ink);
+}
+
+.check-btn--wrong {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger-ink);
+}
+
+.check-skip {
+  justify-self: start;
+}
+
+/* The end of the walk: one plain line per fridge, no score. */
+.checksum {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.checksum li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-small);
+}
+
+.checksum li:last-child {
+  border-bottom: 0;
+}
+
+.checkhistory {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-3);
+}
+
+.checkhistory li {
+  display: grid;
+  gap: 2px;
+  padding-bottom: var(--s-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.checkhistory li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.checkhistory__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.checkhistory small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
