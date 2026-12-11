@@ -65,7 +65,7 @@ import {
   recordCountSave,
   type CountSave,
 } from "./lib/saves";
-import { savedThisWeek } from "./money/saved";
+import { savedThisWeek } from "./lib/rules";
 import { buildWasteRecord } from "./money/waste";
 import type { Planogram } from "./planogram/plan";
 import { getFirebase } from "./lib/firebase";

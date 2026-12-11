@@ -1,6 +1,7 @@
-import { daysUntil, isLowStock, shelfPolicy } from "@refiner/contract";
+import { isLowStock, shelfPolicy } from "@refiner/contract";
 
 import type { Product } from "../data/types";
+import { dateRule } from "../lib/rules";
 
 export type TaskKind = "expired" | "today" | "tomorrow" | "low";
 
@@ -31,10 +32,11 @@ export function buildTodayTasks(
   const tasks: TodayTask[] = [];
 
   for (const product of products) {
-    const days = daysUntil(product.expiry, now);
+    const rule = dateRule(product.expiry, now);
+    const days = rule.days;
     if (days === null) continue;
 
-    if (days < 0) {
+    if (rule.state === "expired") {
       tasks.push({
         id: `expired:${product.id}`,
         kind: "expired",
@@ -44,7 +46,7 @@ export function buildTodayTasks(
         tone: "danger",
         productId: product.id,
       });
-    } else if (days === 0) {
+    } else if (rule.state === "today") {
       tasks.push({
         id: `today:${product.id}`,
         kind: "today",
@@ -54,7 +56,7 @@ export function buildTodayTasks(
         tone: "danger",
         productId: product.id,
       });
-    } else if (days === 1) {
+    } else if (rule.state === "tomorrow") {
       tasks.push({
         id: `tomorrow:${product.id}`,
         kind: "tomorrow",

@@ -1,5 +1,5 @@
 import { formatMoney } from "../lib/format";
-import type { SavedFigure } from "../money/saved";
+import type { SavedFigure } from "../lib/rules";
 
 type Props = {
   figure: SavedFigure;

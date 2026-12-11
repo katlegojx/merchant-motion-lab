@@ -1,7 +1,8 @@
-import { daysUntil, isLowStock } from "@refiner/contract";
+import { isLowStock } from "@refiner/contract";
 import type { ReactNode } from "react";
 
 import type { Product } from "../data/types";
+import { dateRule } from "../lib/rules";
 import { FreshnessBar } from "./FreshnessStrip";
 import type { TodayTask } from "../today/tasks";
 
@@ -40,7 +41,7 @@ export function TodayPanel({
   tip,
 }: Props) {
   const expiringToday = products.filter(
-    (product) => daysUntil(product.expiry, now) === 0,
+    (product) => dateRule(product.expiry, now).state === "today",
   ).length;
   const low = products.filter((product) => isLowStock(product.qty)).length;
 

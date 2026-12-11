@@ -4,7 +4,7 @@ import { buildReport } from "@refiner/contract";
 import type { MarkdownRecord, Product, WasteRecord } from "../data/types";
 import { downloadCsv } from "../lib/csv";
 import type { CountSave } from "../lib/saves";
-import { savedThisWeek } from "../money/saved";
+import { savedThisWeek } from "../lib/rules";
 import { SavedCard } from "./SavedCard";
 import { WastePanel } from "./WastePanel";
 

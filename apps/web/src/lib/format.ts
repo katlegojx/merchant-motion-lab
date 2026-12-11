@@ -1,8 +1,4 @@
-import { daysUntil, formatMoney as formatMoneyIn, shelfPolicy } from "@refiner/contract";
-
-export type Tone = "danger" | "warn" | "soon" | "ok" | "muted";
-
-export type ExpiryBadge = { tone: Tone; label: string };
+import { formatMoney as formatMoneyIn } from "@refiner/contract";
 
 /**
  * The store's own money. Everything the UI shows as money goes through here,
@@ -10,23 +6,6 @@ export type ExpiryBadge = { tone: Tone; label: string };
  */
 export function formatMoney(value: number, currency: string): string {
   return formatMoneyIn(value, currency);
-}
-
-/**
- * The one place a shelf date becomes a colour and words, so the row dot, the
- * dashboard figure and the freshness strip never disagree:
- * red for today and tomorrow, amber for this week, green for fine.
- */
-export function describeExpiry(expiry: string, now: Date): ExpiryBadge {
-  const days = daysUntil(expiry, now);
-  if (days === null) return { tone: "muted", label: "Date missing" };
-  if (days < 0) return { tone: "danger", label: "Expired" };
-  if (days === 0) return { tone: "danger", label: "Check today" };
-  if (days === 1) return { tone: "danger", label: "TOMORROW" };
-  if (days <= shelfPolicy.soonDays) {
-    return { tone: "warn", label: `${String(days)}D LEFT` };
-  }
-  return { tone: "ok", label: `${String(days)}D` };
 }
 
 /** `2026-12-08` -> `8 Dec`. Locale-free so the table stays aligned. */

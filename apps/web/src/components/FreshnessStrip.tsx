@@ -1,6 +1,5 @@
-import { daysUntil, shelfPolicy } from "@refiner/contract";
-
 import type { Product } from "../data/types";
+import { dateRule } from "../lib/rules";
 
 type Props = { products: Product[]; now: Date };
 
@@ -10,10 +9,19 @@ function counts(products: readonly Product[], now: Date) {
   let green = 0;
 
   for (const product of products) {
-    const days = daysUntil(product.expiry, now);
-    if (days === null || days <= 1) red += 1;
-    else if (days <= shelfPolicy.soonDays) amber += 1;
-    else green += 1;
+    const { state } = dateRule(product.expiry, now);
+    if (
+      state === "missing" ||
+      state === "expired" ||
+      state === "today" ||
+      state === "tomorrow"
+    ) {
+      red += 1;
+    } else if (state === "soon") {
+      amber += 1;
+    } else {
+      green += 1;
+    }
   }
 
   return { red, amber, green, total: products.length };

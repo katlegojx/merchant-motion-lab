@@ -1,6 +1,7 @@
-import { daysUntil, isLowStock } from "@refiner/contract";
+import { isLowStock } from "@refiner/contract";
 
 import type { Product } from "../data/types";
+import { dateRule } from "../lib/rules";
 import type { LessonTarget } from "../content/lessons";
 
 /**
@@ -23,13 +24,12 @@ export function tipCandidates(
   now: Date,
 ): Tip[] {
   const tips: Tip[] = [];
-  const expired = products.filter((product) => {
-    const days = daysUntil(product.expiry, now);
-    return days !== null && days < 0;
-  }).length;
+  const expired = products.filter(
+    (product) => dateRule(product.expiry, now).state === "expired",
+  ).length;
   const thisWeek = products.filter((product) => {
-    const days = daysUntil(product.expiry, now);
-    return days !== null && days >= 0 && days <= 7;
+    const rule = dateRule(product.expiry, now);
+    return rule.days !== null && rule.days >= 0 && rule.days <= 7;
   }).length;
   const low = products.filter((product) => isLowStock(product.qty)).length;
 

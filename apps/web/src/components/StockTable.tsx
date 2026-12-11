@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  daysUntil,
   isInAttentionWindow,
   isLowStock,
   shelfPolicy,
@@ -8,7 +7,8 @@ import {
 
 import type { MarkdownRecord, Product } from "../data/types";
 import { isDateMissing } from "../lib/dates";
-import { describeExpiry, formatMoney, shortDate } from "../lib/format";
+import { formatMoney, shortDate } from "../lib/format";
+import { dateRule } from "../lib/rules";
 
 type Props = {
   products: Product[];
@@ -74,18 +74,22 @@ export function StockTable({
         if (!haystack.includes(needle)) return false;
       }
 
-      const days = daysUntil(product.expiry, now);
+      const rule = dateRule(product.expiry, now);
       switch (filter) {
         case "expired":
-          return days !== null && days < 0;
+          return rule.state === "expired";
         case "urgent":
-          return days !== null && days >= 0 && days <= shelfPolicy.urgentDays;
+          return (
+            rule.days !== null &&
+            rule.days >= 0 &&
+            rule.days <= shelfPolicy.urgentDays
+          );
         case "soon":
-          return days !== null && isInAttentionWindow(days);
+          return rule.days !== null && isInAttentionWindow(rule.days);
         case "low":
           return isLowStock(product.qty);
         case "nodate":
-          return isDateMissing(product.expiry);
+          return rule.state === "missing";
         case "all":
           return true;
       }
@@ -181,7 +185,7 @@ export function StockTable({
               </thead>
               <tbody>
                 {visible.map((product) => {
-                  const badge = describeExpiry(product.expiry, now);
+                  const badge = dateRule(product.expiry, now);
                   const photo = photoOf(product);
                   const markdown = markdowns.find(
                     (entry) => entry.productId === product.id,
