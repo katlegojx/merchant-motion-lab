@@ -31,6 +31,7 @@ import { ProductForm } from "./components/ProductForm";
 import { ReportPanel } from "./components/ReportPanel";
 import { SavedCard } from "./components/SavedCard";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { ShiftPanel } from "./components/ShiftPanel";
 import { StockTable } from "./components/StockTable";
 import { StoreSetup } from "./components/StoreSetup";
 import { TeamPanel } from "./components/TeamPanel";
@@ -84,6 +85,14 @@ import {
   todayKey,
   type TodayTask,
 } from "./today/tasks";
+import {
+  appendShiftLog,
+  buildShiftJobs,
+  loadShiftTicks,
+  saveShiftTicks,
+  type ShiftJobId,
+  type ShiftTicks,
+} from "./today/shift";
 
 export type Session = {
   uid: string;
@@ -169,6 +178,9 @@ export default function App() {
   /** The count saves this device has seen, for the money card and Settings. */
   const [countSaves, setCountSaves] = useState<CountSave[]>([]);
 
+  /** Today's shift ticks, job id to the time it was ticked. */
+  const [shiftTicks, setShiftTicks] = useState<ShiftTicks>({});
+
   const [undo, setUndo] = useState<PendingUndo | null>(null);
   const [doneTasks, setDoneTasks] = useState<string[]>([]);
   const [stockPreset, setStockPreset] = useState<{
@@ -188,6 +200,11 @@ export default function App() {
   const savedFigure = useMemo(
     () => savedThisWeek({ products, markdowns, saves: countSaves, now }),
     [products, markdowns, countSaves, now],
+  );
+
+  const shiftJobs = useMemo(
+    () => buildShiftJobs({ products, plan, now }),
+    [products, plan, now],
   );
 
   const [offline, setOffline] = useState(
@@ -381,6 +398,12 @@ export default function App() {
 
   const day = todayKey(now);
 
+  // A tick stays for the day. A new day has its own key, so the list resets.
+  useEffect(() => {
+    setShiftTicks(session ? loadShiftTicks(session.uid, now) : {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, day]);
+
   useEffect(() => {
     if (!session) return;
     // A new day starts with a clean list.
@@ -565,6 +588,25 @@ export default function App() {
     setUndo({
       message: `Removed ${member.uid}.`,
       run: () => repository.restoreMember(storeId, member),
+    });
+  }
+
+  /** Tick a shift job: the time is kept here and in the phone's log. */
+  function tickShift(id: ShiftJobId) {
+    if (!session) return;
+    const job = shiftJobs.find((entry) => entry.id === id);
+    if (!job || job.autoDone) return;
+    const at = new Date().toISOString();
+    setShiftTicks((current) => {
+      const next: ShiftTicks = { ...current };
+      if (next[id]) {
+        delete next[id];
+      } else {
+        next[id] = at;
+        appendShiftLog(session.uid, id, at);
+      }
+      saveShiftTicks(session.uid, now, next);
+      return next;
     });
   }
 
@@ -945,6 +987,13 @@ export default function App() {
                 doneIds={doneTasks}
                 showStrip={settings.appearance.freshnessStrip}
                 canEdit={can(role, "writeStock")}
+                shift={
+                  <ShiftPanel
+                    jobs={shiftJobs}
+                    ticks={shiftTicks}
+                    onTick={tickShift}
+                  />
+                }
                 saved={
                   <SavedCard figure={savedFigure} currency={currency} />
                 }

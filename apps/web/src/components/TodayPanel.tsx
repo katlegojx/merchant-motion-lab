@@ -13,6 +13,8 @@ type Props = {
   doneIds: string[];
   showStrip: boolean;
   canEdit: boolean;
+  /** "This shift", the three jobs built from the shop's own rows. */
+  shift: ReactNode;
   /** The "Saved this week" card, built from this week's counts and markdowns. */
   saved: ReactNode;
   onTick: (task: TodayTask) => void;
@@ -33,6 +35,7 @@ export function TodayPanel({
   doneIds,
   showStrip,
   canEdit,
+  shift,
   saved,
   onTick,
   onAct,
@@ -47,6 +50,8 @@ export function TodayPanel({
 
   return (
     <div className="stack">
+      {shift}
+
       <section className="card" aria-label="Today at a glance">
         <div className="stats stats--today">
           <div className={expiringToday > 0 ? "stat stat--danger" : "stat"}>
