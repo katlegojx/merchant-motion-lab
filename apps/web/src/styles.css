@@ -2864,3 +2864,96 @@ fieldset.field > legend {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
+
+/* ------------------------------------------------------------ this shift */
+
+.shift__jobs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.shift-job {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.shift-job:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+/* A thumb-sized target, with the real checkbox kept for the keyboard. */
+.shift-job__tick {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+}
+
+.shift-job__tick input {
+  position: absolute;
+  inset: 0;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.shift-job__box {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--card);
+  color: transparent;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.shift-job.is-done .shift-job__box {
+  background: var(--ok-soft);
+  border-color: var(--ok);
+  color: var(--ok-ink);
+}
+
+/* A job with nothing to do keeps a quiet tick, not a green one. */
+.shift-job.is-auto .shift-job__box {
+  background: var(--card-2);
+  border-color: var(--line-strong);
+  color: var(--muted);
+}
+
+.shift-job__tick input:focus-visible + .shift-job__box {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.shift-job__body {
+  min-width: 0;
+}
+
+.shift-job__body strong {
+  display: block;
+  font-size: var(--fs-body);
+}
+
+.shift-job__body small {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.shift-job.is-done .shift-job__body strong {
+  color: var(--ink-soft);
+}
