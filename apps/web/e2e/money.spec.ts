@@ -112,11 +112,11 @@ test("money: the print view shows four tags with the new and the old price", asy
   await expect(clover.locator(".shelf-tag__new")).toHaveText("R16.49");
   await expect(clover.locator(".shelf-tag__shop")).toHaveText("Sediba Express");
 
-  // A4, four across: the grid is four columns and the sheet still prints.
+  // A4, two across and three down: the sheet has two columns and still prints.
   const columns = await page
     .locator(".tag-sheet")
     .evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length);
-  expect(columns).toBe(4);
+  expect(columns).toBe(2);
 
   await page.emulateMedia({ media: "print" });
   await expect(page.locator(".topbar")).toBeHidden();

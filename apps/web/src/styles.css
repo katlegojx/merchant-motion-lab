@@ -2079,20 +2079,23 @@ fieldset.field > legend {
 /* ----------------------------------------------------------- shelf tags */
 
 .tag-scroll {
-  /* The tag sheet is shaped like the A4 page it prints on. On a phone four
-     across would squeeze a name to four lines, so the sheet keeps its width
-     and the box scrolls sideways instead. */
+  /* The tag sheet is shaped like the A4 page it prints on: two across, three
+     down. On a phone the sheet keeps a usable width and the box scrolls. */
+  display: grid;
+  gap: var(--s-4);
   overflow-x: auto;
   padding-bottom: var(--s-2);
 }
 
 .tag-sheet {
   display: grid;
-  grid-template-columns: repeat(4, minmax(110px, 1fr));
+  grid-template-columns: repeat(2, minmax(160px, 1fr));
+  grid-auto-rows: 1fr;
   gap: var(--s-2);
-  min-width: 470px;
+  min-width: 360px;
 }
 
+/* The thin cut line says where to cut, on screen and on paper. */
 .shelf-tag {
   display: flex;
   flex-direction: column;
@@ -2100,16 +2103,28 @@ fieldset.field > legend {
   min-width: 0;
   padding: var(--s-3);
   background: var(--card);
-  border: 1px solid var(--line-strong);
+  border: 1px dashed var(--line-strong);
   border-radius: var(--r-sm);
 }
 
-.shelf-tag__name {
-  font-size: var(--fs-small);
+.shelf-tag__shop {
+  font-size: var(--fs-micro);
   font-weight: 800;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  color: var(--muted);
+}
+
+.shelf-tag__name {
+  font-size: var(--fs-h);
+  font-weight: 900;
   letter-spacing: 0.01em;
   overflow-wrap: anywhere;
+}
+
+.shelf-tag__size {
+  font-size: var(--fs-small);
+  color: var(--muted);
 }
 
 .shelf-tag__old {
@@ -2119,9 +2134,9 @@ fieldset.field > legend {
 }
 
 .shelf-tag__new {
-  font-size: var(--fs-num);
-  font-weight: 800;
-  line-height: 1.05;
+  font-size: calc(var(--fs-num) * 1.6);
+  font-weight: 900;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2129,12 +2144,63 @@ fieldset.field > legend {
   font-size: var(--fs-small);
 }
 
-.shelf-tag__shop {
-  margin-top: var(--s-2);
-  font-size: var(--fs-micro);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.shelf-tag__foot {
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+/* ------------------------------------------------ the tag in the row panel */
+
+.tag-preview {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-4);
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-soft);
+}
+
+.tag-preview__name {
+  margin: 0;
+  font-size: var(--fs-h);
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+
+.tag-preview__prices {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+
+.tag-preview__old {
   color: var(--muted);
+  font-size: var(--fs-small);
+  text-decoration: line-through;
+}
+
+.tag-preview__new {
+  font-size: calc(var(--fs-num) * 1.8);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag-preview__save,
+.tag-preview__from,
+.tag-preview__foot {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.tag-preview__save {
+  font-weight: 800;
+}
+
+.tag-preview__foot {
+  font-weight: 700;
 }
 
 /* -------------------------------------------------------------- printing */
@@ -2172,51 +2238,76 @@ fieldset.field > legend {
   }
 
   .tag-scroll {
+    display: block;
     overflow: visible;
     padding-bottom: 0;
   }
 
+  /* Two across, three down, then a new page for the next six tags. */
   .tag-sheet {
+    display: grid;
     gap: 4mm;
     min-width: 0;
     width: 100%;
-    /* The paper is the width, so no column may keep a pixel floor. */
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 84mm;
+  }
+
+  .tag-sheet + .tag-sheet {
+    break-before: page;
+    page-break-before: always;
   }
 
   .shelf-tag {
-    padding: 3mm;
-    min-height: 30mm;
+    padding: 6mm;
+    gap: 1.5mm;
     break-inside: avoid;
     page-break-inside: avoid;
     background: var(--print-paper);
     color: var(--print-ink);
-    border: 0.4mm solid var(--print-ink);
+    /* The thin cut line around every tag. */
+    border: 0.3mm solid var(--print-ink);
     border-radius: 0;
   }
 
+  .shelf-tag__shop {
+    font-size: 10pt;
+    font-weight: 800;
+    color: var(--print-ink);
+  }
+
   .shelf-tag__name {
-    font-size: 8.5pt;
+    font-size: 16pt;
+    font-weight: 900;
+    color: var(--print-ink);
+  }
+
+  .shelf-tag__size {
+    font-size: 11pt;
     color: var(--print-ink);
   }
 
   .shelf-tag__old {
-    font-size: 9pt;
+    font-size: 12pt;
     color: var(--print-ink);
   }
 
+  /* Two metres away: black, bold and about 19 mm tall. */
   .shelf-tag__new {
-    font-size: 21pt;
+    font-size: 54pt;
+    font-weight: 900;
+    line-height: 1;
     color: var(--print-ink);
   }
 
   .shelf-tag__date {
-    font-size: 9pt;
+    font-size: 11pt;
     color: var(--print-ink);
   }
 
-  .shelf-tag__shop {
-    font-size: 7.5pt;
+  .shelf-tag__foot {
+    font-size: 10pt;
+    font-weight: 700;
     color: var(--print-ink);
   }
 }

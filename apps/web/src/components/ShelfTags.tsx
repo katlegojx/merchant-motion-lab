@@ -1,5 +1,5 @@
 import type { MarkdownRecord, Product } from "../data/types";
-import { formatMoney, shortDate } from "../lib/format";
+import { markdownTag, tagSheets, type TagLine } from "../money/tag";
 
 export type Tag = { product: Product; markdown: MarkdownRecord };
 
@@ -11,26 +11,30 @@ type Props = {
 };
 
 /**
- * Printable shelf tags, four to a row on A4.
- *
- * The same markup is the screen preview and the printed sheet: the print rules
- * in styles.css change sizes to millimetres and force black on white paper, so
- * what the person sees is what the printer puts out.
+ * The print page for marked-down lines: white paper, black text, six tags on
+ * an A4 sheet, two across and three down. More than six tags start another
+ * sheet. The browser prints it; no service and no new library.
  */
 export function ShelfTags({ tags, shopName, currency, onBack }: Props) {
+  const lines: TagLine[] = tags.map(({ product, markdown }) =>
+    markdownTag(product, markdown, shopName, currency),
+  );
+  const sheets = tagSheets(lines);
+  const total = lines.length;
+
   return (
     <div className="stack tags-view">
       <section className="card no-print">
         <header className="card__head">
           <h2>Shelf tags</h2>
           <span className="muted small">
-            {tags.length === 1 ? "1 tag" : `${String(tags.length)} tags`} · 4 to a
-            row on A4
+            {total === 1 ? "1 tag" : `${String(total)} tags`} · 6 to a sheet, 2
+            across
           </span>
         </header>
         <p className="note">
-          The browser's print dialog opens next. Choose A4 and turn off headers
-          and footers for a clean sheet.
+          The page is black on white. Choose A4 and turn off headers and footers
+          for a clean sheet.
         </p>
         <div className="form__actions">
           <button
@@ -47,17 +51,25 @@ export function ShelfTags({ tags, shopName, currency, onBack }: Props) {
       </section>
 
       <div className="tag-scroll">
-        <div className="tag-sheet" aria-label="Shelf tags">
-        {tags.map(({ product, markdown }) => (
-          <article className="shelf-tag" key={product.id}>
-            <span className="shelf-tag__name">{product.name}</span>
-            <span className="shelf-tag__old">{formatMoney(markdown.oldSell, currency)}</span>
-            <span className="shelf-tag__new">{formatMoney(markdown.newSell, currency)}</span>
-            <span className="shelf-tag__date">Best before {shortDate(product.expiry)}</span>
-            <span className="shelf-tag__shop">{shopName}</span>
-          </article>
-          ))}
-        </div>
+        {sheets.map((sheet, index) => (
+          <div
+            className="tag-sheet"
+            key={sheet[0]?.id ?? index}
+            aria-label={`Tag sheet ${String(index + 1)}`}
+          >
+            {sheet.map((tag) => (
+              <article className="shelf-tag" key={tag.id}>
+                <span className="shelf-tag__shop">{tag.shopName}</span>
+                <span className="shelf-tag__name">{tag.name}</span>
+                <span className="shelf-tag__size">{tag.size}</span>
+                <s className="shelf-tag__old">{tag.oldPrice}</s>
+                <span className="shelf-tag__new">{tag.newPrice}</span>
+                <span className="shelf-tag__date">{tag.from}</span>
+                <span className="shelf-tag__foot">{tag.footer}</span>
+              </article>
+            ))}
+          </div>
+        ))}
       </div>
     </div>
   );
