@@ -9,6 +9,7 @@ import {
   isDateMissing,
 } from "../lib/dates";
 import { formatMoney, shortDate } from "../lib/format";
+import { NEED_COUNTS, usageLine, type Usage } from "../lib/order";
 import { TAG_FOOTER, savingText } from "../money/tag";
 import { Sheet } from "./Sheet";
 
@@ -18,6 +19,8 @@ type Props = {
   currency: string;
   /** The saved markdown for this line, when it is marked down. */
   markdown: MarkdownRecord | null;
+  /** What the count history says about use, from this phone. */
+  usage: Usage;
   busy: boolean;
   onSave: (count: number, expiry: string) => void;
   /** Open the print view with this line's tag. */
@@ -38,6 +41,7 @@ export function CountSheet({
   now,
   currency,
   markdown,
+  usage,
   busy,
   onSave,
   onPrintTag,
@@ -126,6 +130,10 @@ export function CountSheet({
           />
           <small className="field__hint">Type a number for a big change.</small>
         </label>
+
+        <p className="use-line">
+          {usage.enough ? usageLine(usage) : NEED_COUNTS}
+        </p>
 
         <fieldset className="field">
           <legend>Expiry date</legend>

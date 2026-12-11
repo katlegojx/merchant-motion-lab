@@ -5,6 +5,7 @@ import type { MarkdownRecord, Product, WasteRecord } from "../data/types";
 import { downloadCsv } from "../lib/csv";
 import type { CountSave } from "../lib/saves";
 import { savedThisWeek } from "../lib/rules";
+import { OrderList } from "./OrderList";
 import { SavedCard } from "./SavedCard";
 import { WastePanel } from "./WastePanel";
 
@@ -38,6 +39,7 @@ export function ReportPanel({
     [products, markdowns, saves, now],
   );
   const [copied, setCopied] = useState<string | null>(null);
+  const [orderOpen, setOrderOpen] = useState(false);
 
   async function copy() {
     try {
@@ -49,8 +51,36 @@ export function ReportPanel({
     window.setTimeout(() => setCopied(null), 4000);
   }
 
+  if (orderOpen) {
+    return (
+      <OrderList
+        products={products}
+        saves={saves}
+        now={now}
+        shopName={storeName}
+        onBack={() => setOrderOpen(false)}
+      />
+    );
+  }
+
   return (
     <div className="stack">
+      <section className="card card--tight">
+        <div className="row">
+          <div className="row__label">
+            <b>Order list</b>
+            <small>What is short, and how much to buy for 7 days.</small>
+          </div>
+          <button
+            className="btn btn--primary"
+            type="button"
+            onClick={() => setOrderOpen(true)}
+          >
+            Order list
+          </button>
+        </div>
+      </section>
+
       <SavedCard figure={saved} currency={currency} />
 
       <section className="card">

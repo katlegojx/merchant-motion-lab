@@ -3268,3 +3268,116 @@ fieldset.field > legend {
   min-width: 160px;
   flex: 1;
 }
+
+/* ------------------------------------------------------- the order hint */
+
+.use-line {
+  margin: var(--s-2) 0 0;
+  padding: var(--s-2) var(--s-3);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-sm);
+  background: var(--card-2);
+  color: var(--ink);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+/* Under a short row: quiet, grey, and never a second click target. */
+.use-line--row {
+  display: block;
+  margin-top: var(--s-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* ------------------------------------------------------- the order list */
+
+.order-view__bar {
+  display: flex;
+  gap: var(--s-3);
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.order-view__bar .btn {
+  width: auto;
+}
+
+.order-when {
+  margin: 0 0 var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--card-2);
+  color: var(--ink);
+}
+
+.order-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.order-table th,
+.order-table td {
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.order-table thead th {
+  font-size: var(--fs-small);
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.order-table tbody th {
+  font-weight: 700;
+}
+
+.order-table__num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.order-foot {
+  margin: var(--s-3) 0 0;
+}
+
+/* The printed order list: plain black on white, no app chrome. */
+@media print {
+  .order-view,
+  .order-sheet,
+  .order-when,
+  .order-table,
+  .order-table th,
+  .order-table td,
+  .order-table tbody th,
+  .order-table thead th,
+  .order-foot {
+    color: var(--print-ink) !important;
+    background: var(--print-paper) !important;
+  }
+
+  .order-sheet {
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .order-table th,
+  .order-table td {
+    border: 0.3mm solid var(--print-ink);
+    font-size: 10pt;
+  }
+
+  .order-when {
+    border: 0.3mm solid var(--print-ink);
+    font-weight: 700;
+  }
+}

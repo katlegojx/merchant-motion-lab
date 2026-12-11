@@ -8,7 +8,9 @@ import {
 import type { MarkdownRecord, Product } from "../data/types";
 import { isDateMissing } from "../lib/dates";
 import { formatMoney, shortDate } from "../lib/format";
+import { usageFor, usageLine, type Usage } from "../lib/order";
 import { dateRule } from "../lib/rules";
+import type { CountSave } from "../lib/saves";
 
 type Props = {
   products: Product[];
@@ -17,6 +19,8 @@ type Props = {
   canEdit: boolean;
   canDelete: boolean;
   markdowns: MarkdownRecord[];
+  /** The count saves on this phone, read for the order hint. */
+  saves: CountSave[];
   onEdit: (product: Product) => void;
   onDelete: (product: Product) => void;
   onPull: (product: Product) => void;
@@ -41,6 +45,12 @@ function photoOf(product: Product): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
+/** The one-line order hint under a short row. No line until 3 counts exist. */
+function UsageHint({ usage }: { usage: Usage }) {
+  if (!usage.enough) return null;
+  return <small className="use-line use-line--row">{usageLine(usage)}</small>;
+}
+
 export function StockTable({
   products,
   now,
@@ -48,6 +58,7 @@ export function StockTable({
   canEdit,
   canDelete,
   markdowns,
+  saves,
   onEdit,
   onDelete,
   onPull,
@@ -189,8 +200,7 @@ export function StockTable({
                   const photo = photoOf(product);
                   const markdown = markdowns.find(
                     (entry) => entry.productId === product.id,
-                  );
-                  return (
+                  );                  return (
                     <tr
                       key={product.id}
                       className={canEdit ? "row-tap" : undefined}
@@ -231,6 +241,11 @@ export function StockTable({
                         </small>
                         {product.note ? (
                           <em className="note-line">{product.note}</em>
+                        ) : null}
+                        {isLowStock(product.qty) ? (
+                          <UsageHint
+                            usage={usageFor(saves, product.id, now)}
+                          />
                         ) : null}
                       </td>
                       <td>

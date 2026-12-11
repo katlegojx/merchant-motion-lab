@@ -62,6 +62,7 @@ import type {
 import { mergeInput } from "./lib/duplicates";
 import { friendlyError } from "./lib/errors";
 import { formatMoney } from "./lib/format";
+import { usageFor } from "./lib/order";
 import {
   loadPersonName,
   personParts,
@@ -1082,6 +1083,7 @@ export default function App() {
                 canDelete={can(role, "deleteStock")}
                 preset={stockPreset}
                 markdowns={markdowns}
+                saves={countSaves}
                 onEdit={(product) => {
                   setEditing(product);
                   setTab("add");
@@ -1189,6 +1191,7 @@ export default function App() {
                 (entry) => entry.productId === sheet.product.id,
               ) ?? null
             }
+            usage={usageFor(countSaves, sheet.product.id, now)}
             busy={sheetBusy}
             onSave={(count, expiry) => void saveCount(sheet.product, count, expiry)}
             onPrintTag={() => {
