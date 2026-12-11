@@ -1060,6 +1060,8 @@ export default function App() {
                 plan={plan}
                 products={products}
                 canEdit={can(role, "writeStock")}
+                storeId={store.id}
+                userName={session.label}
                 onSave={savePlan}
               />
             ) : null}

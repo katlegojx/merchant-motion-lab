@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import type { Product } from "../data/types";
 import {
@@ -23,13 +23,25 @@ import {
   type Planogram,
   type PlanSlot,
 } from "../planogram/plan";
+import {
+  checkLine,
+  loadChecks,
+  shortDateTime,
+  totalOf,
+  type ShelfCheckRecord,
+} from "../planogram/shelfCheck";
 import { BinIcon, PencilIcon } from "./icons";
+import { ShelfCheckSheet } from "./ShelfCheckSheet";
 import { Sheet } from "./Sheet";
 
 type Props = {
   plan: Planogram | null;
   products: Product[];
   canEdit: boolean;
+  /** Where this phone keeps its shelf checks. */
+  storeId: string;
+  /** The name the app already knows for the signed-in person. */
+  userName: string;
   onSave: (plan: Planogram) => Promise<void>;
 };
 
@@ -56,11 +68,26 @@ function headName(fridge: PlanFridge): string {
  * way, and a tap on a cell fills or changes it. Everything is a tap, never a
  * drag, because a plan is filled with one hand in a cold aisle.
  */
-export function PlanogramPanel({ plan: stored, products, canEdit, onSave }: Props) {
+export function PlanogramPanel({
+  plan: stored,
+  products,
+  canEdit,
+  storeId,
+  userName,
+  onSave,
+}: Props) {
   const plan = stored ?? emptyPlanogram();
   const [openId, setOpenId] = useState<number | null>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [draftName, setDraftName] = useState<string | null>(null);
+  const [checks, setChecks] = useState<ShelfCheckRecord[]>([]);
+  const [checkOpen, setCheckOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  // The last checks are read from this phone, for this store.
+  useEffect(() => {
+    setChecks(loadChecks(storeId));
+  }, [storeId]);
 
   const fridge = openId === null ? null : plan.fridges.find((entry) => entry.id === openId) ?? null;
 
@@ -95,6 +122,41 @@ export function PlanogramPanel({ plan: stored, products, canEdit, onSave }: Prop
 
   return (
     <div className="stack planogram">
+      <section className="card no-print planogram__check">
+        <header className="card__head">
+          <h2>Shelf check</h2>
+          <span className="muted small">
+            {checks.length === 0
+              ? "no checks saved"
+              : checks.length === 1
+                ? "1 check saved"
+                : `${String(checks.length)} checks saved`}
+          </span>
+        </header>
+
+        <button
+          type="button"
+          className="btn btn--primary"
+          onClick={() => setCheckOpen(true)}
+        >
+          Start shelf check
+        </button>
+
+        <p className="planogram__lastcheck">
+          {checks[0] ? (
+            <button
+              type="button"
+              className="link"
+              onClick={() => setHistoryOpen(true)}
+            >
+              {checkLine(checks[0])}
+            </button>
+          ) : (
+            <span className="muted small">No check saved yet.</span>
+          )}
+        </p>
+      </section>
+
       {fridge === null ? (
         <section className="card planogram__head no-print">
           <header className="card__head">
@@ -267,6 +329,64 @@ export function PlanogramPanel({ plan: stored, products, canEdit, onSave }: Prop
           onSave={save}
           onClose={() => setSpot(null)}
         />
+      ) : null}
+
+      {checkOpen ? (
+        <ShelfCheckSheet
+          plan={plan}
+          storeId={storeId}
+          userName={userName}
+          onSaved={setChecks}
+          onClose={() => setCheckOpen(false)}
+        />
+      ) : null}
+
+      {historyOpen ? (
+        <Sheet
+          title="Shelf check history"
+          subtitle="The last ten checks on this phone"
+          onClose={() => setHistoryOpen(false)}
+        >
+          <div className="sheet__body">
+            {checks.length === 0 ? (
+              <p className="empty">No checks saved yet.</p>
+            ) : (
+              <ul className="checkhistory">
+                {checks.map((record) => {
+                  const full = totalOf(record.counts, "full");
+                  const gap = totalOf(record.counts, "gap");
+                  const wrong = totalOf(record.counts, "wrong");
+                  const marked = record.counts.filter(
+                    (entry) => entry.full + entry.gap + entry.wrong > 0,
+                  );
+                  return (
+                    <li key={record.id}>
+                      <div className="checkhistory__head">
+                        <b>{shortDateTime(record.at)}</b>
+                        <span>{record.minutes} min</span>
+                      </div>
+                      <small>{record.by}</small>
+                      <small>
+                        {String(full)} full · {String(gap)} gap ·{" "}
+                        {String(wrong)} wrong
+                      </small>
+                      {marked.length > 0 ? (
+                        <small>
+                          {marked
+                            .map(
+                              (entry) =>
+                                `F${String(entry.fridgeId)} ${String(entry.full)}/${String(entry.gap)}/${String(entry.wrong)}`,
+                            )
+                            .join(" · ")}
+                        </small>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </Sheet>
       ) : null}
     </div>
   );
