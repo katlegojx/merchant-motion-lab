@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { Product } from "../data/types";
+import type { MarkdownRecord, Product } from "../data/types";
 import { countFromText, stepCount } from "../lib/count";
 import {
   DATE_CHOICES,
@@ -8,14 +8,20 @@ import {
   expiryForChip,
   isDateMissing,
 } from "../lib/dates";
-import { shortDate } from "../lib/format";
+import { formatMoney, shortDate } from "../lib/format";
+import { TAG_FOOTER, savingText } from "../money/tag";
 import { Sheet } from "./Sheet";
 
 type Props = {
   product: Product;
   now: Date;
+  currency: string;
+  /** The saved markdown for this line, when it is marked down. */
+  markdown: MarkdownRecord | null;
   busy: boolean;
   onSave: (count: number, expiry: string) => void;
+  /** Open the print view with this line's tag. */
+  onPrintTag: () => void;
   onClose: () => void;
 };
 
@@ -27,12 +33,24 @@ type Props = {
  * The date is set here too, with two taps at most. "Not sure" writes no date at
  * all, so an unknown date can never turn into a red warning.
  */
-export function CountSheet({ product, now, busy, onSave, onClose }: Props) {
+export function CountSheet({
+  product,
+  now,
+  currency,
+  markdown,
+  busy,
+  onSave,
+  onPrintTag,
+  onClose,
+}: Props) {
   const [text, setText] = useState(String(product.qty));
   const [expiry, setExpiry] = useState(product.expiry);
   const count = countFromText(text);
   const chip = chipFor(expiry, now);
   const changed = count !== product.qty || expiry !== product.expiry;
+  const saving = markdown
+    ? savingText(markdown.oldSell, markdown.newSell, currency)
+    : null;
 
   return (
     <Sheet
@@ -41,6 +59,32 @@ export function CountSheet({ product, now, busy, onSave, onClose }: Props) {
       onClose={onClose}
     >
       <div className="sheet__body">
+        {markdown ? (
+          <section className="tag-preview" aria-label="Shelf tag">
+            <p className="tag-preview__name">{product.name}</p>
+            <div className="tag-preview__prices">
+              <s className="tag-preview__old">
+                {formatMoney(markdown.oldSell, currency)}
+              </s>
+              <b className="tag-preview__new">
+                {formatMoney(markdown.newSell, currency)}
+              </b>
+            </div>
+            {saving ? <p className="tag-preview__save">{saving}</p> : null}
+            <p className="tag-preview__from">
+              From {shortDate(markdown.at.slice(0, 10))}
+            </p>
+            <p className="tag-preview__foot">{TAG_FOOTER}</p>
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={onPrintTag}
+            >
+              Print tag
+            </button>
+          </section>
+        ) : null}
+
         <p className="muted small">Change the units on the shelf.</p>
 
         <div className="countbox">

@@ -1138,8 +1138,18 @@ export default function App() {
           <CountSheet
             product={sheet.product}
             now={now}
+            currency={currency}
+            markdown={
+              markdowns.find(
+                (entry) => entry.productId === sheet.product.id,
+              ) ?? null
+            }
             busy={sheetBusy}
             onSave={(count, expiry) => void saveCount(sheet.product, count, expiry)}
+            onPrintTag={() => {
+              setSheet(null);
+              setTagsFor(sheet.product.id);
+            }}
             onClose={() => setSheet(null)}
           />
         ) : (
