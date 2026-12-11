@@ -19,7 +19,10 @@ import { Sheet } from "./Sheet";
 type Props = {
   plan: Planogram | null;
   storeId: string;
+  /** The saved person name, or "" when it was skipped. */
   userName: string;
+  /** The sign-in label, shown after the name. */
+  userLogin: string;
   onSaved: (list: ShelfCheckRecord[]) => void;
   onClose: () => void;
 };
@@ -33,6 +36,7 @@ export function ShelfCheckSheet({
   plan,
   storeId,
   userName,
+  userLogin,
   onSaved,
   onClose,
 }: Props) {
@@ -73,6 +77,7 @@ export function ShelfCheckSheet({
     if (!counts) return;
     const record = buildCheckRecord({
       by: userName,
+      login: userLogin,
       startedAt,
       endedAt: new Date(),
       counts,

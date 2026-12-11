@@ -14,6 +14,7 @@ import { CountSheet } from "./components/CountSheet";
 import { HelperChat } from "./components/HelperChat";
 import { LessonCard } from "./components/LessonCard";
 import { MarkdownSheet } from "./components/MarkdownSheet";
+import { NameSetup } from "./components/NameSetup";
 import { OfflineStrip } from "./components/OfflineStrip";
 import { PlanogramPanel } from "./components/PlanogramPanel";
 import { ShelfTags } from "./components/ShelfTags";
@@ -61,6 +62,11 @@ import type {
 import { mergeInput } from "./lib/duplicates";
 import { friendlyError } from "./lib/errors";
 import { formatMoney } from "./lib/format";
+import {
+  loadPersonName,
+  personParts,
+  savePersonName,
+} from "./lib/person";
 import {
   loadCountSaves,
   recordCountSave,
@@ -125,7 +131,13 @@ const TABS: {
 
 type StockFilter = "all" | "expired" | "urgent" | "soon" | "low";
 
-type PendingUndo = { message: string; run: () => Promise<void> };
+type PendingUndo = {
+  message: string;
+  run: () => Promise<void>;
+  /** The person who made the change, so the bar can name them. */
+  by: string;
+  login: string;
+};
 
 /** Which small sheet is open, and on which line. */
 type OpenSheet = { kind: "writeoff" | "markdown" | "count"; product: Product };
@@ -175,6 +187,11 @@ export default function App() {
   const [creating, setCreating] = useState(false);
   const [now, setNow] = useState(() => new Date());
 
+  /** The person's name on this phone. Empty when it was skipped. */
+  const [personName, setPersonName] = useState(() => loadPersonName());
+  /** The one small name question after a shop is created. */
+  const [nameStep, setNameStep] = useState(false);
+
   /** The count saves this device has seen, for the money card and Settings. */
   const [countSaves, setCountSaves] = useState<CountSave[]>([]);
 
@@ -223,6 +240,7 @@ export default function App() {
   const shopName = settings.shop.name.trim() || store?.name || "Your shop";
   const currency = settings.shop.currency.trim() || store?.currency || "ZAR";
   const markLetter = (shopName.trim()[0] ?? "M").toUpperCase();
+  const person = personParts(personName, session?.label ?? "");
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
@@ -473,6 +491,11 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [undo]);
 
+  /** The undo bar always says who made the change. */
+  function offerUndo(message: string, run: () => Promise<void>) {
+    setUndo({ message, run, by: person.name, login: person.login });
+  }
+
   async function runUndo() {
     if (!undo) return;
     const action = undo;
@@ -500,7 +523,9 @@ export default function App() {
       setStores((current) => [...(current ?? []), created]);
       setStoreId(created.id);
       setFirstRun(true);
-      // Three taps to the useful screen: name, money, this button.
+      // Three taps to the useful screen: shop name, money, this button. Then
+      // one small question, unless a name is already saved on this phone.
+      setNameStep(personName.trim() === "");
       setTab("add");
     } catch (caught) {
       setError(friendlyError(caught));
@@ -517,10 +542,9 @@ export default function App() {
       await repository.updateProduct(storeId, before, input);
       noteChange();
       setNotice(null);
-      setUndo({
-        message: `Updated ${input.name.trim()}.`,
-        run: () => repository.restoreProduct(storeId, before),
-      });
+      offerUndo(`Updated ${input.name.trim()}.`, () =>
+        repository.restoreProduct(storeId, before),
+      );
     } else {
       await repository.createProduct(storeId, session.uid, input);
       noteChange();
@@ -542,10 +566,10 @@ export default function App() {
     await repository.updateProduct(storeId, existing, merged);
     noteChange();
     setNotice(null);
-    setUndo({
-      message: `Merged ${String(merged.qty - existing.qty)} into ${existing.name} (${String(merged.qty)} in stock).`,
-      run: () => repository.restoreProduct(storeId, existing),
-    });
+    offerUndo(
+      `Merged ${String(merged.qty - existing.qty)} into ${existing.name} (${String(merged.qty)} in stock).`,
+      () => repository.restoreProduct(storeId, existing),
+    );
     setEditing(null);
     setTab("stock");
   }
@@ -557,10 +581,9 @@ export default function App() {
       await repository.removeProduct(storeId, product);
       noteChange();
       setNotice(null);
-      setUndo({
-        message: `Deleted ${product.name}.`,
-        run: () => repository.restoreProduct(storeId, product),
-      });
+      offerUndo(`Deleted ${product.name}.`, () =>
+        repository.restoreProduct(storeId, product),
+      );
     } catch (caught) {
       setError(friendlyError(caught));
     }
@@ -585,10 +608,9 @@ export default function App() {
     await repository.removeMember(storeId, member);
     noteChange();
     setNotice(null);
-    setUndo({
-      message: `Removed ${member.uid}.`,
-      run: () => repository.restoreMember(storeId, member),
-    });
+    offerUndo(`Removed ${member.uid}.`, () =>
+      repository.restoreMember(storeId, member),
+    );
   }
 
   /** Tick a shift job: the time is kept here and in the phone's log. */
@@ -686,13 +708,13 @@ export default function App() {
       noteChange();
       setSheet(null);
       setNotice(null);
-      setUndo({
-        message: `Wrote off ${String(quantity)} × ${product.name} · ${formatMoney(record.costValue, currency)}.`,
-        run: async () => {
+      offerUndo(
+        `Wrote off ${String(quantity)} × ${product.name} · ${formatMoney(record.costValue, currency)}.`,
+        async () => {
           await repository.removeWaste(storeId, wasteId);
           await repository.restoreProduct(storeId, product);
         },
-      });
+      );
     } catch (caught) {
       setError(friendlyError(caught));
     } finally {
@@ -722,6 +744,8 @@ export default function App() {
         at: new Date().toISOString(),
         productId: product.id,
         name: product.name,
+        by: person.name,
+        login: person.login,
         before: product.qty,
         after: qty,
         buy: product.buy,
@@ -730,10 +754,9 @@ export default function App() {
       setCountSaves(loadCountSaves(session.uid, storeId));
       setSheet(null);
       setNotice(null);
-      setUndo({
-        message: `${product.name}: ${String(qty)} units.`,
-        run: () => repository.restoreProduct(storeId, product),
-      });
+      offerUndo(`${product.name}: ${String(qty)} units.`, () =>
+        repository.restoreProduct(storeId, product),
+      );
     } catch (caught) {
       setError(friendlyError(caught));
     } finally {
@@ -761,13 +784,13 @@ export default function App() {
       noteChange();
       setSheet(null);
       setNotice(null);
-      setUndo({
-        message: `Marked ${product.name} down to ${formatMoney(newSell, currency)}.`,
-        run: async () => {
+      offerUndo(
+        `Marked ${product.name} down to ${formatMoney(newSell, currency)}.`,
+        async () => {
           await repository.removeMarkdown(storeId, product.id);
           await repository.restoreProduct(storeId, product);
         },
-      });
+      );
       if (andPrint) setTagsFor(product.id);
     } catch (caught) {
       setError(friendlyError(caught));
@@ -820,6 +843,7 @@ export default function App() {
     setTagsFor(null);
       setProductsLoaded(false);
       setEditing(null);
+      setNameStep(false);
       setTab("today");
     setNotice(null);
     setError(null);
@@ -912,7 +936,7 @@ export default function App() {
         mode={session.mode}
       />
 
-      {!noStoresYet ? (
+      {!noStoresYet && !nameStep ? (
         <nav className="nav" aria-label="Sections">
           {visibleTabs.map((entry) => (
             <button
@@ -962,6 +986,21 @@ export default function App() {
           <StoreSetup label={session.label} onCreate={createStore} busy={creating} />
         ) : null}
 
+        {nameStep ? (
+          <NameSetup
+            label={session.label}
+            onSave={(name) => {
+              setPersonName(savePersonName(name));
+              setNameStep(false);
+              setTab("add");
+            }}
+            onSkip={() => {
+              setNameStep(false);
+              setTab("add");
+            }}
+          />
+        ) : null}
+
         {store && role === null ? (
           <p className="alert alert--error">
             You no longer have access to this store. Switch to another one, or
@@ -969,7 +1008,7 @@ export default function App() {
           </p>
         ) : null}
 
-        {store && role !== null ? (
+        {store && role !== null && !nameStep ? (
           tagsFor !== null ? (
             <ShelfTags
               tags={shownTags}
@@ -1061,7 +1100,8 @@ export default function App() {
                 products={products}
                 canEdit={can(role, "writeStock")}
                 storeId={store.id}
-                userName={session.label}
+                userName={personName}
+                userLogin={session.label}
                 onSave={savePlan}
               />
             ) : null}
@@ -1118,6 +1158,9 @@ export default function App() {
                 store={store}
                 products={products}
                 countsThisWeek={savedFigure.counts}
+                personName={personName}
+                login={session.label}
+                onSaveName={(name) => setPersonName(savePersonName(name))}
                 learnOpen={learnOpen}
                 onSignOut={endSession}
               />
@@ -1190,6 +1233,8 @@ export default function App() {
       {undo ? (
         <UndoBar
           message={undo.message}
+          by={undo.by}
+          login={undo.login}
           onUndo={() => void runUndo()}
           onClose={() => setUndo(null)}
         />

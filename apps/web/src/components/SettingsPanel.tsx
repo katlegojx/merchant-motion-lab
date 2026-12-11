@@ -31,6 +31,11 @@ type Props = {
   products: Product[];
   /** Saves recorded by the quick count this week, from this device. */
   countsThisWeek: number;
+  /** The person's saved name, or "" when it was skipped. */
+  personName: string;
+  /** The sign-in label: the email, or the demo label. */
+  login: string;
+  onSaveName: (name: string) => void;
   /** True when "Open a lesson" asked for the list to be shown. */
   learnOpen: boolean;
   onSignOut: () => Promise<void>;
@@ -161,6 +166,9 @@ export function SettingsPanel({
   store,
   products,
   countsThisWeek,
+  personName,
+  login,
+  onSaveName,
   learnOpen,
   onSignOut,
 }: Props) {
@@ -168,6 +176,8 @@ export function SettingsPanel({
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [passwordBusy, setPasswordBusy] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [draftName, setDraftName] = useState("");
   const [passwordOk, setPasswordOk] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
@@ -861,6 +871,70 @@ export function SettingsPanel({
               {APP_NAME} · version {APP_VERSION}
             </span>
             <span>data generation {LATEST_SCHEMA_VERSION}</span>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------------------------------------------------------- people */}
+      <section className="card group">
+        <header className="group__head">
+          <h2>People</h2>
+          <p className="note">This name shows on every check and count.</p>
+        </header>
+
+        <div className="rows">
+          <div className="row">
+            <div className="row__label">
+              <b>Your name</b>
+              <small>{personName.trim() || "Not set yet"}</small>
+            </div>
+            {editingName ? (
+              <form
+                className="name-edit"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  onSaveName(draftName);
+                  setEditingName(false);
+                }}
+              >
+                <input
+                  value={draftName}
+                  aria-label="Your name"
+                  placeholder="Thabo"
+                  maxLength={40}
+                  autoFocus
+                  onChange={(event) => setDraftName(event.target.value)}
+                />
+                <button className="btn btn--primary btn--small" type="submit">
+                  Save
+                </button>
+                <button
+                  className="btn btn--ghost btn--small"
+                  type="button"
+                  onClick={() => setEditingName(false)}
+                >
+                  Cancel
+                </button>
+              </form>
+            ) : (
+              <button
+                className="btn btn--ghost btn--small"
+                type="button"
+                onClick={() => {
+                  setDraftName(personName);
+                  setEditingName(true);
+                }}
+              >
+                Edit
+              </button>
+            )}
+          </div>
+
+          <div className="row">
+            <div className="row__label">
+              <b>Signed in as</b>
+              <small>{login.trim() || "Local demo"}</small>
+            </div>
           </div>
         </div>
       </section>

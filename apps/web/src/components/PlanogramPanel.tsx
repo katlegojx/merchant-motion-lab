@@ -30,6 +30,7 @@ import {
   totalOf,
   type ShelfCheckRecord,
 } from "../planogram/shelfCheck";
+import { personParts } from "../lib/person";
 import { BinIcon, PencilIcon } from "./icons";
 import { ShelfCheckSheet } from "./ShelfCheckSheet";
 import { Sheet } from "./Sheet";
@@ -40,8 +41,10 @@ type Props = {
   canEdit: boolean;
   /** Where this phone keeps its shelf checks. */
   storeId: string;
-  /** The name the app already knows for the signed-in person. */
+  /** The person's saved name, or "" when it was skipped. */
   userName: string;
+  /** The sign-in label, shown after the name. */
+  userLogin: string;
   onSave: (plan: Planogram) => Promise<void>;
 };
 
@@ -74,6 +77,7 @@ export function PlanogramPanel({
   canEdit,
   storeId,
   userName,
+  userLogin,
   onSave,
 }: Props) {
   const plan = stored ?? emptyPlanogram();
@@ -336,6 +340,7 @@ export function PlanogramPanel({
           plan={plan}
           storeId={storeId}
           userName={userName}
+          userLogin={userLogin}
           onSaved={setChecks}
           onClose={() => setCheckOpen(false)}
         />
@@ -359,13 +364,19 @@ export function PlanogramPanel({
                   const marked = record.counts.filter(
                     (entry) => entry.full + entry.gap + entry.wrong > 0,
                   );
+                  const person = personParts(record.by, record.login);
                   return (
                     <li key={record.id}>
                       <div className="checkhistory__head">
                         <b>{shortDateTime(record.at)}</b>
                         <span>{record.minutes} min</span>
                       </div>
-                      <small>{record.by}</small>
+                      <small>
+                        {person.name}
+                        {person.login ? (
+                          <span className="person__login"> ({person.login})</span>
+                        ) : null}
+                      </small>
                       <small>
                         {String(full)} full · {String(gap)} gap ·{" "}
                         {String(wrong)} wrong

@@ -3236,3 +3236,35 @@ fieldset.field > legend {
   color: var(--muted);
   font-size: var(--fs-small);
 }
+
+/* ------------------------------------------------------ people and names */
+
+.undobar__text {
+  display: grid;
+  gap: 2px;
+}
+
+/* The name on the undo bar: quiet, but never hidden. */
+.undobar__by {
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: var(--bg);
+  opacity: 0.85;
+}
+
+.person__login {
+  color: var(--muted);
+}
+
+.name-edit {
+  display: flex;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.name-edit input {
+  width: auto;
+  min-width: 160px;
+  flex: 1;
+}
