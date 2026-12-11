@@ -229,7 +229,7 @@ export function shortDateTime(iso: string): string {
   return `${shortDate(at.toISOString().slice(0, 10))} ${hh}:${mm}`;
 }
 
-/** "Last check: 11 Dec 21:40, by Thabo, 4 min, 3 gaps." */
+/** "Last check: 11 Dec 21:40, by Katlego, 4 min, 3 gaps." */
 export function checkLine(record: ShelfCheckRecord): string {
   const gaps = totalOf(record.counts, "gap");
   return `Last check: ${shortDateTime(record.at)}, by ${personLine(

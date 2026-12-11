@@ -22,9 +22,9 @@ test("name: a saved name shows on the next shelf check", async ({ page }) => {
   await expect(people).toContainText("This name shows on every check and count.");
   await expect(people).toContainText("Signed in as");
   await people.getByRole("button", { name: "Edit" }).click();
-  await people.getByLabel("Your name").fill("Thabo");
+  await people.getByLabel("Your name").fill("Katlego");
   await people.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(people).toContainText("Thabo");
+  await expect(people).toContainText("Katlego");
 
   // Planogram: a full check, saved with the name.
   await openTab(page, "Planogram");
@@ -44,12 +44,12 @@ test("name: a saved name shows on the next shelf check", async ({ page }) => {
 
   await sheet.getByRole("button", { name: "Save check" }).click();
   await expect(page.locator(".planogram__lastcheck")).toContainText(
-    "Thabo (Local demo)",
+    "Katlego (Local demo)",
   );
 
   // The history carries the same person.
   await page.locator(".planogram__lastcheck button").click();
   await expect(page.locator(".checkhistory")).toContainText(
-    "Thabo (Local demo)",
+    "Katlego (Local demo)",
   );
 });

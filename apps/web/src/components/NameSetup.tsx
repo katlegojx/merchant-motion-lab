@@ -36,7 +36,7 @@ export function NameSetup({ label, onSave, onSkip }: Props) {
             <input
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="Thabo"
+              placeholder="Katlego"
               maxLength={40}
               autoFocus
             />

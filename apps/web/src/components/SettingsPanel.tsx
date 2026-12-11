@@ -920,7 +920,7 @@ export function SettingsPanel({
                 <input
                   value={draftName}
                   aria-label="Your name"
-                  placeholder="Thabo"
+                  placeholder="Katlego"
                   maxLength={40}
                   autoFocus
                   onChange={(event) => setDraftName(event.target.value)}

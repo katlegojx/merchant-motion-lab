@@ -44,7 +44,7 @@ export function personParts(name: string, login: string): PersonParts {
   return { name: cleanLogin || "Not signed in", login: "" };
 }
 
-/** One line: "Thabo (manager@sediba.store)", "Thabo", or "Local demo". */
+/** One line: "Katlego (manager@sediba.store)", "Katlego", or "Local demo". */
 export function personLine(name: string, login: string): string {
   const parts = personParts(name, login);
   return parts.login ? `${parts.name} (${parts.login})` : parts.name;

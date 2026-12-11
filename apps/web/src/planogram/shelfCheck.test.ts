@@ -72,23 +72,23 @@ describe("the shelf check", () => {
     expect(totalOf(counts, "gap")).toBe(2);
 
     const record = buildCheckRecord({
-      by: "Thabo",
+      by: "Katlego",
       login: "manager@sediba.store",
       startedAt: new Date("2026-12-11T21:36:00.000Z"),
       endedAt: new Date("2026-12-11T21:40:30.000Z"),
       counts,
     });
 
-    expect(record.by).toBe("Thabo");
+    expect(record.by).toBe("Katlego");
     expect(record.login).toBe("manager@sediba.store");
     expect(record.minutes).toBe(4);
     expect(loadChecks("store_1")).toEqual([]);
 
     const saved = saveCheck("store_1", record);
     expect(saved).toHaveLength(1);
-    expect(loadChecks("store_1")[0]?.by).toBe("Thabo");
+    expect(loadChecks("store_1")[0]?.by).toBe("Katlego");
     expect(checkLine(record)).toBe(
-      "Last check: 11 Dec 21:40, by Thabo (manager@sediba.store), 4 min, 2 gaps.",
+      "Last check: 11 Dec 21:40, by Katlego (manager@sediba.store), 4 min, 2 gaps.",
     );
   });
 
