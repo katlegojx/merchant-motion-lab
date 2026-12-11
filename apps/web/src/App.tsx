@@ -37,6 +37,7 @@ import { StockTable } from "./components/StockTable";
 import { StoreSetup } from "./components/StoreSetup";
 import { TeamPanel } from "./components/TeamPanel";
 import { TipCard } from "./components/TipCard";
+import { TourCard } from "./components/TourCard";
 import { TodayPanel } from "./components/TodayPanel";
 import { UndoBar } from "./components/UndoBar";
 import {
@@ -74,6 +75,8 @@ import {
   type CountSave,
 } from "./lib/saves";
 import { savedThisWeek } from "./lib/rules";
+import { TAB_LABEL, type Tab } from "./lib/tabs";
+import { markTourSeen, tourSeen } from "./lib/tour";
 import { buildWasteRecord } from "./money/waste";
 import type { Planogram } from "./planogram/plan";
 import { getFirebase } from "./lib/firebase";
@@ -107,27 +110,18 @@ export type Session = {
   mode: "firestore" | "local";
 };
 
-type Tab =
-  | "today"
-  | "stock"
-  | "planogram"
-  | "add"
-  | "report"
-  | "team"
-  | "settings";
-
 const TABS: {
   id: Tab;
   label: string;
   Icon: (props: { size?: number }) => ReactElement;
 }[] = [
-  { id: "today", label: "Today", Icon: TodayIcon },
-  { id: "stock", label: "Stock", Icon: StockIcon },
-  { id: "planogram", label: "Planogram", Icon: PlanogramIcon },
-  { id: "add", label: "Add", Icon: AddIcon },
-  { id: "report", label: "Report", Icon: ReportIcon },
-  { id: "team", label: "Team", Icon: TeamIcon },
-  { id: "settings", label: "Settings", Icon: SettingsIcon },
+  { id: "today", label: TAB_LABEL.today, Icon: TodayIcon },
+  { id: "stock", label: TAB_LABEL.stock, Icon: StockIcon },
+  { id: "planogram", label: TAB_LABEL.planogram, Icon: PlanogramIcon },
+  { id: "add", label: TAB_LABEL.add, Icon: AddIcon },
+  { id: "report", label: TAB_LABEL.report, Icon: ReportIcon },
+  { id: "team", label: TAB_LABEL.team, Icon: TeamIcon },
+  { id: "settings", label: TAB_LABEL.settings, Icon: SettingsIcon },
 ];
 
 type StockFilter = "all" | "expired" | "urgent" | "soon" | "low";
@@ -192,6 +186,8 @@ export default function App() {
   const [personName, setPersonName] = useState(() => loadPersonName());
   /** The one small name question after a shop is created. */
   const [nameStep, setNameStep] = useState(false);
+  /** The five-step tour: its step number, or null when it is closed. */
+  const [tourStep, setTourStep] = useState<number | null>(null);
 
   /** The count saves this device has seen, for the money card and Settings. */
   const [countSaves, setCountSaves] = useState<CountSave[]>([]);
@@ -398,6 +394,14 @@ export default function App() {
           },
     );
   }
+
+  // The tour comes once, after the name step, and not again on this phone.
+  useEffect(() => {
+    if (!session || !storeId || !role || nameStep) return;
+    if (tourSeen(session.uid)) return;
+    markTourSeen(session.uid);
+    setTourStep(0);
+  }, [session, storeId, role, nameStep]);
 
   useEffect(() => {
     if (!notice) return;
@@ -710,7 +714,7 @@ export default function App() {
       setSheet(null);
       setNotice(null);
       offerUndo(
-        `Wrote off ${String(quantity)} × ${product.name} · ${formatMoney(record.costValue, currency)}.`,
+        `Pulled ${String(quantity)} × ${product.name} · ${formatMoney(record.costValue, currency)}.`,
         async () => {
           await repository.removeWaste(storeId, wasteId);
           await repository.restoreProduct(storeId, product);
@@ -893,7 +897,7 @@ export default function App() {
             <p>
               {store
                 ? `${ROLE_LABEL[role ?? "staff"]} · ${products.length} lines`
-                : "Stock & expiry control"}
+                : "Stock and use by dates"}
             </p>
           </div>
         </div>
@@ -980,6 +984,19 @@ export default function App() {
           </div>
         ) : null}
         {notice ? <p className="alert alert--ok">{notice}</p> : null}
+
+        {tourStep !== null ? (
+          <TourCard
+            step={tourStep}
+            onNext={() =>
+              setTourStep((current) => {
+                if (current === null) return null;
+                return current >= 4 ? null : current + 1;
+              })
+            }
+            onSkip={() => setTourStep(null)}
+          />
+        ) : null}
 
         {stores === null ? <p className="empty">Loading your stores…</p> : null}
 
@@ -1163,6 +1180,7 @@ export default function App() {
                 personName={personName}
                 login={session.label}
                 onSaveName={(name) => setPersonName(savePersonName(name))}
+                onTour={() => setTourStep(0)}
                 learnOpen={learnOpen}
                 onSignOut={endSession}
               />
@@ -1245,12 +1263,12 @@ export default function App() {
 
       <footer className="foot">
         <span>
-          Generation <b>{LATEST_SCHEMA_VERSION}</b> · validated on read
+          Data version <b>{LATEST_SCHEMA_VERSION}</b> · checked on read
         </span>
         <span>
           {session.mode === "firestore"
-            ? "Enforced by firestore.rules"
-            : "Local demo: data stays in this browser"}
+            ? "Saved to the cloud"
+            : "Demo: data stays in this browser"}
         </span>
       </footer>
     </div>

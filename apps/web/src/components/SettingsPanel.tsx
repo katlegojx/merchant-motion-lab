@@ -36,6 +36,8 @@ type Props = {
   /** The sign-in label: the email, or the demo label. */
   login: string;
   onSaveName: (name: string) => void;
+  /** Opens the five-step tour again. */
+  onTour: () => void;
   /** True when "Open a lesson" asked for the list to be shown. */
   learnOpen: boolean;
   onSignOut: () => Promise<void>;
@@ -169,6 +171,7 @@ export function SettingsPanel({
   personName,
   login,
   onSaveName,
+  onTour,
   learnOpen,
   onSignOut,
 }: Props) {
@@ -471,11 +474,11 @@ export function SettingsPanel({
         <div className="rows">
           <div className="row">
             <div className="row__label">
-              <b>Expiry warnings</b>
+              <b>Use by date warnings</b>
               <small>A warning when a line comes close to its date.</small>
             </div>
             <Switch
-              label="Expiry warnings"
+              label="Use by date warnings"
               on={notifications.expiryWarnings}
               onLabel="On"
               offLabel="Off"
@@ -854,15 +857,15 @@ export function SettingsPanel({
               date. A barcode already on the shelf offers a merge.
             </span>
             <span>
-              Stock: search, filter and sort. Edit opens the line; Delete asks
-              first.
+              Stock: search, filter and sort. Edit opens the line. Delete puts it
+              back with Undo.
             </span>
             <span>
-              Report: copy the text for WhatsApp, or export the CSV.
+              Report: copy the text for WhatsApp, or export a file.
             </span>
             <span>
-              Team: paste the person's account id to give them access, then pick
-              their role.
+              Team: paste the person's sign-in code to give them access, then
+              pick their role.
             </span>
           </div>
 
@@ -872,6 +875,23 @@ export function SettingsPanel({
             </span>
             <span>data generation {LATEST_SCHEMA_VERSION}</span>
           </div>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------------ tour */}
+      <section className="card group">
+        <header className="group__head">
+          <h2>Tour</h2>
+          <p className="note">Five short steps about the tabs.</p>
+        </header>
+        <div className="row">
+          <div className="row__label">
+            <b>Show the tour again</b>
+            <small>One line for each tab. Nothing changes on the shelf.</small>
+          </div>
+          <button className="btn btn--ghost" type="button" onClick={onTour}>
+            Show tour
+          </button>
         </div>
       </section>
 
