@@ -10,6 +10,7 @@ import {
 } from "@refiner/contract";
 
 import { AuthScreen } from "./components/AuthScreen";
+import { CountSheet } from "./components/CountSheet";
 import { HelperChat } from "./components/HelperChat";
 import { LessonCard } from "./components/LessonCard";
 import { MarkdownSheet } from "./components/MarkdownSheet";
@@ -111,7 +112,7 @@ type StockFilter = "all" | "expired" | "urgent" | "soon" | "low";
 type PendingUndo = { message: string; run: () => Promise<void> };
 
 /** Which small sheet is open, and on which line. */
-type OpenSheet = { kind: "writeoff" | "markdown"; product: Product };
+type OpenSheet = { kind: "writeoff" | "markdown" | "count"; product: Product };
 
 /** Back to the plain input the contract's builders expect. */
 function inputOf(product: Product): ProductInput {
@@ -634,6 +635,33 @@ export default function App() {
     }
   }
 
+  /** Quick count: one number straight onto the shelf, with the way back. */
+  async function saveCount(product: Product, qty: number) {
+    if (!repository || !storeId) return;
+    if (qty === product.qty) {
+      setSheet(null);
+      return;
+    }
+    setSheetBusy(true);
+    try {
+      await repository.updateProduct(storeId, product, {
+        ...inputOf(product),
+        qty,
+      });
+      noteChange();
+      setSheet(null);
+      setNotice(null);
+      setUndo({
+        message: `${product.name}: ${String(qty)} units.`,
+        run: () => repository.restoreProduct(storeId, product),
+      });
+    } catch (caught) {
+      setError(friendlyError(caught));
+    } finally {
+      setSheetBusy(false);
+    }
+  }
+
   /** Save a new sell price and the record that remembers the old one. */
   async function saveMarkdown(product: Product, newSell: number, andPrint: boolean) {
     if (!repository || !storeId || !session) return;
@@ -933,6 +961,7 @@ export default function App() {
                 onDelete={removeProduct}
                 onPull={(product) => setSheet({ kind: "writeoff", product })}
                 onMarkdown={(product) => setSheet({ kind: "markdown", product })}
+                onCount={(product) => setSheet({ kind: "count", product })}
                 onTags={() => setTagsFor("all")}
               />
             ) : null}
@@ -1011,6 +1040,13 @@ export default function App() {
             currency={currency}
             busy={sheetBusy}
             onConfirm={(quantity, reason, note) => void writeOff(quantity, reason, note)}
+            onClose={() => setSheet(null)}
+          />
+        ) : sheet.kind === "count" ? (
+          <CountSheet
+            product={sheet.product}
+            busy={sheetBusy}
+            onSave={(count) => void saveCount(sheet.product, count)}
             onClose={() => setSheet(null)}
           />
         ) : (

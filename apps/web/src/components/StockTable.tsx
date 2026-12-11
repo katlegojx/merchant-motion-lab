@@ -20,6 +20,8 @@ type Props = {
   onDelete: (product: Product) => void;
   onPull: (product: Product) => void;
   onMarkdown: (product: Product) => void;
+  /** A tap on the row opens the quick count panel. */
+  onCount: (product: Product) => void;
   /** Opens the print view for every marked-down line. */
   onTags: () => void;
   /** A filter chosen elsewhere (Today's "See all"), stamped so a repeat works. */
@@ -49,6 +51,7 @@ export function StockTable({
   onDelete,
   onPull,
   onMarkdown,
+  onCount,
   onTags,
   preset,
 }: Props) {
@@ -167,12 +170,26 @@ export function StockTable({
                     (entry) => entry.productId === product.id,
                   );
                   return (
-                    <tr key={product.id}>
+                    <tr
+                      key={product.id}
+                      className={canEdit ? "row-tap" : undefined}
+                      onClick={canEdit ? () => onCount(product) : undefined}
+                    >
                       <td>
                         {photo ? (
                           <img className="row-photo" src={photo} alt="" />
                         ) : null}
-                        <strong>{product.name}</strong>
+                        {canEdit ? (
+                          <button
+                            type="button"
+                            className="row-open"
+                            onClick={() => onCount(product)}
+                          >
+                            {product.name}
+                          </button>
+                        ) : (
+                          <strong>{product.name}</strong>
+                        )}
                         <small>
                           {[product.barcode, product.size]
                             .filter(Boolean)
@@ -218,7 +235,7 @@ export function StockTable({
                         </span>
                       </td>
                       {canEdit || canDelete ? (
-                        <td>
+                        <td onClick={(event) => event.stopPropagation()}>
                           <div className="row-actions">
                             {canEdit ? (
                               <button
