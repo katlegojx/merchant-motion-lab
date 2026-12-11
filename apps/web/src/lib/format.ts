@@ -19,9 +19,9 @@ export function formatMoney(value: number, currency: string): string {
  */
 export function describeExpiry(expiry: string, now: Date): ExpiryBadge {
   const days = daysUntil(expiry, now);
-  if (days === null) return { tone: "muted", label: "NO DATE" };
-  if (days < 0) return { tone: "danger", label: `EXPIRED ${String(Math.abs(days))}D` };
-  if (days === 0) return { tone: "danger", label: "TODAY" };
+  if (days === null) return { tone: "muted", label: "Date missing" };
+  if (days < 0) return { tone: "danger", label: "Expired" };
+  if (days === 0) return { tone: "danger", label: "Check today" };
   if (days === 1) return { tone: "danger", label: "TOMORROW" };
   if (days <= shelfPolicy.soonDays) {
     return { tone: "warn", label: `${String(days)}D LEFT` };
