@@ -40,6 +40,8 @@ function save(at: string): CountSave {
     at,
     productId: "p1",
     name: "Clover Full Cream Milk",
+    by: "Thabo",
+    login: "manager@sediba.store",
     before: 6,
     after: 4,
     buy: 10,

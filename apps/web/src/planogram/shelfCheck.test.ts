@@ -73,12 +73,14 @@ describe("the shelf check", () => {
 
     const record = buildCheckRecord({
       by: "Thabo",
+      login: "manager@sediba.store",
       startedAt: new Date("2026-12-11T21:36:00.000Z"),
       endedAt: new Date("2026-12-11T21:40:30.000Z"),
       counts,
     });
 
     expect(record.by).toBe("Thabo");
+    expect(record.login).toBe("manager@sediba.store");
     expect(record.minutes).toBe(4);
     expect(loadChecks("store_1")).toEqual([]);
 
@@ -86,20 +88,37 @@ describe("the shelf check", () => {
     expect(saved).toHaveLength(1);
     expect(loadChecks("store_1")[0]?.by).toBe("Thabo");
     expect(checkLine(record)).toBe(
-      "Last check: 11 Dec 21:40, by Thabo, 4 min, 2 gaps.",
+      "Last check: 11 Dec 21:40, by Thabo (manager@sediba.store), 4 min, 2 gaps.",
     );
   });
 
-  it("says Not signed in when there is no name", () => {
+  it("falls back to the sign-in label when the name is skipped", () => {
     const walk = buildWalk(null);
     const record = buildCheckRecord({
       by: "   ",
+      login: "Local demo",
       startedAt: new Date("2026-12-11T21:36:00.000Z"),
       endedAt: new Date("2026-12-11T21:37:00.000Z"),
       counts: summarise(walk, {}),
     });
 
-    expect(record.by).toBe("Not signed in");
+    expect(record.by).toBe("");
+    expect(record.login).toBe("Local demo");
     expect(record.minutes).toBe(1);
+    expect(checkLine(record)).toBe(
+      "Last check: 11 Dec 21:37, by Local demo, 1 min, 0 gaps.",
+    );
+  });
+
+  it("says Not signed in when there is neither a name nor a label", () => {
+    const record = buildCheckRecord({
+      by: "",
+      login: "",
+      startedAt: new Date("2026-12-11T21:36:00.000Z"),
+      endedAt: new Date("2026-12-11T21:37:00.000Z"),
+      counts: [],
+    });
+
+    expect(checkLine(record)).toContain("by Not signed in");
   });
 });

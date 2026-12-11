@@ -11,6 +11,10 @@ export type CountSave = {
   at: string;
   productId: string;
   name: string;
+  /** The person's saved name, or "" when it was skipped. */
+  by: string;
+  /** The sign-in label, shown after the name. */
+  login: string;
   /** Units on the shelf before the save. */
   before: number;
   /** Units on the shelf after the save. */

@@ -1,4 +1,5 @@
 import { shortDate } from "../lib/format";
+import { personLine } from "../lib/person";
 import {
   ROW_COUNT,
   emptyPlanogram,
@@ -49,8 +50,10 @@ export type ShelfCheckRecord = {
   id: string;
   /** When the check was saved. */
   at: string;
-  /** The signed-in name, or "Not signed in". */
+  /** The person's saved name, or "" when it was skipped. */
   by: string;
+  /** The sign-in label, shown in small grey text after the name. */
+  login: string;
   /** Whole minutes from start to save. */
   minutes: number;
   counts: FridgeCheckCount[];
@@ -132,12 +135,6 @@ export function minutesBetween(start: Date, end: Date): number {
   return Math.max(0, Math.floor((end.getTime() - start.getTime()) / 60_000));
 }
 
-/** The name the record carries. A blank label is said plainly. */
-export function checkName(raw: string): string {
-  const name = raw.trim();
-  return name.length > 0 ? name : "Not signed in";
-}
-
 function newId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return crypto.randomUUID();
@@ -147,11 +144,13 @@ function newId(): string {
 
 export function buildCheckRecord({
   by,
+  login,
   startedAt,
   endedAt,
   counts,
 }: {
   by: string;
+  login: string;
   startedAt: Date;
   endedAt: Date;
   counts: readonly FridgeCheckCount[];
@@ -159,7 +158,8 @@ export function buildCheckRecord({
   return {
     id: newId(),
     at: endedAt.toISOString(),
-    by: checkName(by),
+    by: by.trim().slice(0, 40),
+    login: login.trim(),
     minutes: minutesBetween(startedAt, endedAt),
     counts: counts.map((entry) => ({ ...entry })),
   };
@@ -178,16 +178,22 @@ function readAll(storeId: string): ShelfCheckRecord[] {
     const raw = window.localStorage.getItem(storeKey(storeId));
     const parsed = raw ? (JSON.parse(raw) as unknown) : null;
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((entry): entry is ShelfCheckRecord => {
-      if (typeof entry !== "object" || entry === null) return false;
-      const record = entry as Partial<ShelfCheckRecord>;
-      return (
-        typeof record.at === "string" &&
-        typeof record.by === "string" &&
-        typeof record.minutes === "number" &&
-        Array.isArray(record.counts)
-      );
-    });
+    return parsed
+      .filter((entry): entry is Partial<ShelfCheckRecord> => {
+        if (typeof entry !== "object" || entry === null) return false;
+        const record = entry as Partial<ShelfCheckRecord>;
+        return (
+          typeof record.at === "string" &&
+          typeof record.by === "string" &&
+          typeof record.minutes === "number" &&
+          Array.isArray(record.counts)
+        );
+      })
+      .map((record) => ({
+        ...record,
+        // A check saved before names were asked keeps its sign-in label only.
+        login: typeof record.login === "string" ? record.login : "",
+      })) as ShelfCheckRecord[];
   } catch {
     return [];
   }
@@ -226,7 +232,10 @@ export function shortDateTime(iso: string): string {
 /** "Last check: 11 Dec 21:40, by Thabo, 4 min, 3 gaps." */
 export function checkLine(record: ShelfCheckRecord): string {
   const gaps = totalOf(record.counts, "gap");
-  return `Last check: ${shortDateTime(record.at)}, by ${record.by}, ${String(
-    record.minutes,
-  )} min, ${String(gaps)} ${gaps === 1 ? "gap" : "gaps"}.`;
+  return `Last check: ${shortDateTime(record.at)}, by ${personLine(
+    record.by,
+    record.login,
+  )}, ${String(record.minutes)} min, ${String(gaps)} ${
+    gaps === 1 ? "gap" : "gaps"
+  }.`;
 }

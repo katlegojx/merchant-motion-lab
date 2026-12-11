@@ -32,6 +32,8 @@ function save(overrides: Partial<CountSave> = {}): CountSave {
     at: "2026-12-08T09:00:00.000Z",
     productId: "p1",
     name: "Clover Full Cream Milk",
+    by: "Thabo",
+    login: "manager@sediba.store",
     before: 6,
     after: 4,
     buy: 10,
