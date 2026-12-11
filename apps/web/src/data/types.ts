@@ -3,6 +3,8 @@ import type {
   MemberV4,
   ProductInput,
   ProductV4,
+  ProductV5,
+  ProductV6,
   StoreV4,
 } from "@refiner/contract";
 
@@ -11,7 +13,7 @@ import type { Planogram } from "../planogram/plan";
 /** A stored document plus the id the store assigned. */
 export type Store = StoreV4 & { id: string };
 export type Member = MemberV4 & { id: string };
-export type Product = ProductV4 & { id: string };
+export type Product = (ProductV4 | ProductV5 | ProductV6) & { id: string };
 
 export type { MemberRole, ProductInput };
 

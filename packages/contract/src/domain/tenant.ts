@@ -4,7 +4,7 @@ import {
   STORE_SCHEMA_VERSION,
 } from "../current.js";
 import type { MemberRole, MemberV4 } from "../schema/member-v4.js";
-import type { ProductV4 } from "../schema/product-v4.js";
+import type { ProductV6 } from "../schema/product-v6.js";
 import type { StoreV4 } from "../schema/store-v4.js";
 import type { ProductInput } from "./productDoc.js";
 import { normaliseProductInput } from "./productDoc.js";
@@ -84,7 +84,7 @@ export type ProductOwner = { readonly createdBy: string; readonly now: string };
 export function createStoreProduct(
   input: ProductInput,
   { createdBy, now }: ProductOwner,
-): ProductV4 {
+): ProductV6 {
   return {
     ...normaliseProductInput(input),
     schemaVersion: PRODUCT_SCHEMA_VERSION,
@@ -95,10 +95,10 @@ export function createStoreProduct(
 }
 
 export function updateStoreProduct(
-  existing: Pick<ProductV4, "createdBy" | "createdAt" | "schemaVersion">,
+  existing: Pick<ProductV6, "createdBy" | "createdAt" | "schemaVersion">,
   input: ProductInput,
   { now }: { now: string },
-): ProductV4 {
+): ProductV6 {
   return {
     ...normaliseProductInput(input),
     schemaVersion: existing.schemaVersion,

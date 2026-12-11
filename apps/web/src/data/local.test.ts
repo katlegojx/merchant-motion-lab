@@ -83,7 +83,7 @@ describe("local repository", () => {
     expect(products[0]).toMatchObject({
       name: "Clover Full Cream Milk",
       qty: 6,
-      schemaVersion: 4,
+      schemaVersion: 6,
       createdBy: "uid_owner",
     });
     expect(products[0]?.id).toBeTruthy();

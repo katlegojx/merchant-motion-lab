@@ -6,7 +6,7 @@ import {
   STORE_SCHEMA_VERSION,
 } from "./current.js";
 import { memberV4Schema } from "./schema/member-v4.js";
-import { productV4Schema } from "./schema/product-v4.js";
+import { productV6Schema } from "./schema/product-v6.js";
 import { storeV4Schema } from "./schema/store-v4.js";
 import {
   ContractError,
@@ -129,7 +129,7 @@ describe("store products", () => {
     expect(product.createdBy).toBe("uid_staff");
     expect(product.schemaVersion).toBe(PRODUCT_SCHEMA_VERSION);
     expect(product["ownerId"]).toBeUndefined();
-    expect(productV4Schema.safeParse(product).success).toBe(true);
+    expect(productV6Schema.safeParse(product).success).toBe(true);
   });
 
   it("keeps the author and generation but moves updatedAt on edit", () => {

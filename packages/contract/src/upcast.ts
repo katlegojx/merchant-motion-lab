@@ -8,6 +8,7 @@ import {
 } from "./current.js";
 import { memberV4Schema, type MemberV4 } from "./schema/member-v4.js";
 import { productV4Schema, type ProductV4 } from "./schema/product-v4.js";
+import { productV6Schema, type ProductV6 } from "./schema/product-v6.js";
 import { storeV4Schema, type StoreV4 } from "./schema/store-v4.js";
 import { recordV3Schema, type RecordV3 } from "./schema/v3.js";
 
@@ -127,8 +128,23 @@ const productV3ToV4: Upcaster = (doc) => {
   return { ...rest, createdBy: inherited, schemaVersion: 4 };
 };
 
+/** v4 -> v5 adds the `category` field, defaulting to "" for older docs. */
+const productV4ToV5: Upcaster = (doc) => ({
+  ...doc,
+  category: doc.category ?? "",
+  schemaVersion: 5,
+});
+
+/**
+ * v5 -> v6 lets `expiry` be empty, meaning the date is not known yet. Nothing
+ * is rewritten here: an old line keeps its date, and no date is invented.
+ */
+const productV5ToV6: Upcaster = (doc) => ({ ...doc, schemaVersion: 6 });
+
 export const productUpcasters: UpcastChain = {
   3: productV3ToV4,
+  4: productV4ToV5,
+  5: productV5ToV6,
 };
 
 /* ------------------------------------------------------------- machinery */
@@ -225,7 +241,7 @@ export function upcastMember(input: unknown): MemberV4 {
   return memberV4Schema.parse(document);
 }
 
-export function upcastProduct(input: unknown): ProductV4 {
+export function upcastProduct(input: unknown): ProductV6 {
   const document = assertVersioned(input, "Product");
 
   if (document.schemaVersion > PRODUCT_SCHEMA_VERSION) {
@@ -235,7 +251,7 @@ export function upcastProduct(input: unknown): ProductV4 {
     throw new UnknownProductGenerationError(document.schemaVersion);
   }
 
-  return productV4Schema.parse(
+  return productV6Schema.parse(
     walk(document, productUpcasters, PRODUCT_SCHEMA_VERSION, "Product"),
   );
 }

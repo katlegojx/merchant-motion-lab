@@ -24,7 +24,8 @@ rules_version = '2';
 //   stores/{storeId}/products/{productId}
 //     schemaVersion: int (4), createdBy: string, createdAt, updatedAt: string
 //     barcode <=64, name 1..120, size <=40, qty int 0..100000,
-//     buy/sell number 0..1000000, expiry YYYY-MM-DD, note <=500
+//     buy/sell number 0..1000000, expiry YYYY-MM-DD or empty (date unknown),
+//     note <=500
 //
 //   records/{recordId}   generation 3 — the generation harness, unchanged
 //     title, body, bodyFormat, tags, ownerId
@@ -56,7 +57,7 @@ service cloud.firestore {
     }
 
     function productSchemaVersion() {
-      return 4;
+      return 6;
     }
 
     function storeSchemaVersion() {
@@ -157,7 +158,8 @@ service cloud.firestore {
         && d.qty is int && d.qty >= 0 && d.qty <= 100000
         && d.buy is number && d.buy >= 0 && d.buy <= 1000000
         && d.sell is number && d.sell >= 0 && d.sell <= 1000000
-        && isIsoCalendarDate(d.expiry)
+        && d.expiry is string && d.expiry.size() <= 10
+        && (d.expiry.size() == 0 || isIsoCalendarDate(d.expiry))
         && d.note is string && d.note.size() <= 500;
     }
 

@@ -15,7 +15,7 @@
 export const RECORD_SCHEMA_VERSION = 3;
 
 /** products — a shelf line inside a store. */
-export const PRODUCT_SCHEMA_VERSION = 4;
+export const PRODUCT_SCHEMA_VERSION = 6;
 
 /** stores — the tenant. Owner is derived from `ownerId`, never stored twice. */
 export const STORE_SCHEMA_VERSION = 4;
@@ -24,7 +24,7 @@ export const STORE_SCHEMA_VERSION = 4;
 export const MEMBER_SCHEMA_VERSION = 4;
 
 /** The newest generation anywhere in this build. */
-export const LATEST_SCHEMA_VERSION = 4;
+export const LATEST_SCHEMA_VERSION = 6;
 
 /** The oldest record generation this build can still read. */
 export const MIN_SUPPORTED_SCHEMA_VERSION = 1;
