@@ -2804,3 +2804,63 @@ fieldset.field > legend {
   flex: none;
   width: auto;
 }
+
+/* ------------------------------------------------------- dates and saves */
+
+/* A line with no date is grey, never red: nothing is known to be wrong. */
+.dot--muted {
+  background: var(--line-strong);
+  border-color: var(--line-strong);
+}
+
+/* The count of lines that still need a date, on the Stock tab. */
+.dateneed {
+  appearance: none;
+  border: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 800;
+  border-radius: var(--r-pill);
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.dateneed:hover {
+  border-color: var(--ink-soft);
+}
+
+/* The date under the chips: ink when known, quiet grey when missing. */
+.dateline {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.dateline.is-missing {
+  color: var(--muted);
+}
+
+/* The one money number, large and quiet under its heading. */
+.savedcard__num {
+  margin: 0 0 var(--s-1);
+  font-family: var(--font-mono);
+  font-size: calc(var(--fs-num) * 1.35);
+  font-weight: 900;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.savedline {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--ink);
+}
+
+.savedline b {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

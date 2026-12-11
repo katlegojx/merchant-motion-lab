@@ -7,6 +7,7 @@ import {
 } from "@refiner/contract";
 
 import type { MarkdownRecord, Product } from "../data/types";
+import { isDateMissing } from "../lib/dates";
 import { describeExpiry, formatMoney, shortDate } from "../lib/format";
 
 type Props = {
@@ -28,7 +29,7 @@ type Props = {
   preset?: { filter: Filter; at: number } | null;
 };
 
-type Filter = "all" | "expired" | "urgent" | "soon" | "low";
+type Filter = "all" | "expired" | "urgent" | "soon" | "low" | "nodate";
 type Sort = "expiry" | "qty" | "name";
 
 /**
@@ -83,6 +84,8 @@ export function StockTable({
           return days !== null && isInAttentionWindow(days);
         case "low":
           return isLowStock(product.qty);
+        case "nodate":
+          return isDateMissing(product.expiry);
         case "all":
           return true;
       }
@@ -94,6 +97,10 @@ export function StockTable({
       return a.expiry.localeCompare(b.expiry) || a.name.localeCompare(b.name);
     });
   }, [products, search, filter, sort, now]);
+
+  const needDate = products.filter((product) =>
+    isDateMissing(product.expiry),
+  ).length;
 
   return (
     <div className="stack">
@@ -117,6 +124,7 @@ export function StockTable({
             <option value="urgent">≤ {shelfPolicy.urgentDays} days</option>
             <option value="soon">≤ {shelfPolicy.soonDays} days</option>
             <option value="low">Low stock</option>
+            <option value="nodate">Date missing</option>
           </select>
           <select
             value={sort}
@@ -129,6 +137,15 @@ export function StockTable({
           </select>
         </div>
         <div className="controls__foot">
+          {needDate > 0 ? (
+            <button
+              type="button"
+              className="dateneed"
+              onClick={() => setFilter("nodate")}
+            >
+              {needDate} {needDate === 1 ? "row needs" : "rows need"} a date.
+            </button>
+          ) : null}
           <p className="muted small">
             {visible.length} of {products.length} lines shown
             {markdowns.length > 0
@@ -223,7 +240,7 @@ export function StockTable({
                       </td>
                       <td>
                         <span className="nowrap">
-                          {shortDate(product.expiry)}
+                          {product.expiry ? shortDate(product.expiry) : "—"}
                         </span>
                       </td>
                       <td>
@@ -231,7 +248,19 @@ export function StockTable({
                           <span className={`dot dot--${badge.tone}`} />{" "}
                           <span className={`pill pill--${badge.tone}`}>
                             {badge.label}
-                          </span>
+                          </span>{" "}
+                          {isDateMissing(product.expiry) ? (
+                            <button
+                              type="button"
+                              className="link"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onCount(product);
+                              }}
+                            >
+                              Check
+                            </button>
+                          ) : null}
                         </span>
                       </td>
                       {canEdit || canDelete ? (

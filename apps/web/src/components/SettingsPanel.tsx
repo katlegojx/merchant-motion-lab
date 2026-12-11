@@ -29,6 +29,8 @@ type Props = {
   mode: "firestore" | "local";
   store: Store | null;
   products: Product[];
+  /** Saves recorded by the quick count this week, from this device. */
+  countsThisWeek: number;
   /** True when "Open a lesson" asked for the list to be shown. */
   learnOpen: boolean;
   onSignOut: () => Promise<void>;
@@ -158,6 +160,7 @@ export function SettingsPanel({
   mode,
   store,
   products,
+  countsThisWeek,
   learnOpen,
   onSignOut,
 }: Props) {
@@ -236,6 +239,20 @@ export function SettingsPanel({
 
   return (
     <div className="settings stack">
+      {/* -------------------------------------------------------- saves */}
+      <section className="card group">
+        <header className="group__head">
+          <h2>Saves</h2>
+          <p className="note">
+            Every count you save is a check on the shelf. If this number stays
+            low, dates are not being kept.
+          </p>
+        </header>
+        <p className="savedline">
+          Counts saved this week: <b>{countsThisWeek}</b>
+        </p>
+      </section>
+
       {/* ---------------------------------------------------- appearance */}
       <section className="card group">
         <header className="group__head">

@@ -2,24 +2,37 @@ import { useState } from "react";
 
 import type { Product } from "../data/types";
 import { countFromText, stepCount } from "../lib/count";
+import {
+  DATE_CHOICES,
+  chipFor,
+  expiryForChip,
+  isDateMissing,
+} from "../lib/dates";
+import { shortDate } from "../lib/format";
 import { Sheet } from "./Sheet";
 
 type Props = {
   product: Product;
+  now: Date;
   busy: boolean;
-  onSave: (count: number) => void;
+  onSave: (count: number, expiry: string) => void;
   onClose: () => void;
 };
 
 /**
  * Quick count: a tap on a stock row opens this. The number is big, the two
  * buttons are big, and a tap changes the number at once. A typed number is
- * there for a big change. Nothing is written until Save.
+ * there for a big change.
+ *
+ * The date is set here too, with two taps at most. "Not sure" writes no date at
+ * all, so an unknown date can never turn into a red warning.
  */
-export function CountSheet({ product, busy, onSave, onClose }: Props) {
+export function CountSheet({ product, now, busy, onSave, onClose }: Props) {
   const [text, setText] = useState(String(product.qty));
+  const [expiry, setExpiry] = useState(product.expiry);
   const count = countFromText(text);
-  const changed = count !== product.qty;
+  const chip = chipFor(expiry, now);
+  const changed = count !== product.qty || expiry !== product.expiry;
 
   return (
     <Sheet
@@ -70,10 +83,42 @@ export function CountSheet({ product, busy, onSave, onClose }: Props) {
           <small className="field__hint">Type a number for a big change.</small>
         </label>
 
+        <fieldset className="field">
+          <legend>Expiry date</legend>
+          <div className="chips">
+            {DATE_CHOICES.map((choice) => (
+              <button
+                key={choice.id}
+                type="button"
+                className={chip === choice.id ? "chip is-on" : "chip"}
+                aria-pressed={chip === choice.id}
+                onClick={() => setExpiry(expiryForChip(choice.id, now))}
+              >
+                {choice.label}
+              </button>
+            ))}
+          </div>
+          <p className={isDateMissing(expiry) ? "dateline is-missing" : "dateline"}>
+            {isDateMissing(expiry)
+              ? "Date missing"
+              : `Expires ${shortDate(expiry)}`}
+          </p>
+          <p className="field__hint">Use the date on the case.</p>
+          {!isDateMissing(expiry) ? (
+            <button
+              type="button"
+              className="link"
+              onClick={() => setExpiry("")}
+            >
+              Date looks wrong
+            </button>
+          ) : null}
+        </fieldset>
+
         <button
           type="button"
           className="btn btn--primary"
-          onClick={() => onSave(count)}
+          onClick={() => onSave(count, expiry)}
           disabled={busy || !changed}
         >
           Save

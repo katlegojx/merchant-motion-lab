@@ -12,6 +12,8 @@ type Props = {
   doneIds: string[];
   showStrip: boolean;
   canEdit: boolean;
+  /** The "Saved this week" card, built from this week's counts and markdowns. */
+  saved: ReactNode;
   onTick: (task: TodayTask) => void;
   onAct: (task: TodayTask) => void;
   onSeeAll: () => void;
@@ -30,6 +32,7 @@ export function TodayPanel({
   doneIds,
   showStrip,
   canEdit,
+  saved,
   onTick,
   onAct,
   onSeeAll,
@@ -68,6 +71,8 @@ export function TodayPanel({
           ) : null
         ) : null}
       </section>
+
+      {saved}
 
       <section className="card">
         <header className="card__head">

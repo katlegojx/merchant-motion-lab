@@ -8,6 +8,12 @@ import {
 import type { Product } from "../data/types";
 import { friendlyError } from "../lib/errors";
 import { findBarcodeDuplicate, mergeInput } from "../lib/duplicates";
+import {
+  DATE_CHOICES,
+  chipFor,
+  expiryForChip,
+  isDateMissing,
+} from "../lib/dates";
 import { formatMoney, shortDate } from "../lib/format";
 import { BarcodeScanner } from "./BarcodeScanner";
 import { ScanIcon } from "./icons";
@@ -185,8 +191,9 @@ export function ProductForm({
       setError("Give the product a name.");
       return;
     }
-    if (parseCalendarDate(form.expiry) === null) {
-      setError("Pick a real expiry date (YYYY-MM-DD).");
+    // An empty date is the honest "Not sure", set by its chip.
+    if (form.expiry.trim() && parseCalendarDate(form.expiry) === null) {
+      setError("Pick a real expiry date (YYYY-MM-DD), or tap Not sure.");
       return;
     }
     if (sizePick === OTHER && !sizeValue) {
@@ -247,6 +254,8 @@ export function ProductForm({
     setSaved(false);
   }
 
+  const now = new Date();
+  const dateChip = chipFor(form.expiry, now);
   const margin = toNumber(form.sell) - toNumber(form.buy);
   // An edit is not a duplicate of itself. A blank or new barcode matches nothing.
   const duplicate = editing
@@ -268,7 +277,8 @@ export function ProductForm({
       {firstRun && !editing ? (
         <p className="alert alert--soft">
           Add your first line. Scan the barcode or type the digits, then give the
-          name and the date. Those are the only two fields you must fill in.
+          name. The name is the only field you must fill in; the date can wait if
+          the case does not show one.
         </p>
       ) : null}
 
@@ -388,14 +398,34 @@ export function ProductForm({
             placeholder="21.99"
           />
         </label>
-        <label className="field">
-          <span>Expiry date *</span>
+        <div className="field">
+          <span>Expiry date</span>
           <input
             type="date"
+            aria-label="Expiry date"
             value={form.expiry}
             onChange={(event) => set("expiry", event.target.value)}
           />
-        </label>
+          <div className="chips">
+            {DATE_CHOICES.map((choice) => (
+              <button
+                key={choice.id}
+                type="button"
+                className={dateChip === choice.id ? "chip is-on" : "chip"}
+                aria-pressed={dateChip === choice.id}
+                onClick={() => set("expiry", expiryForChip(choice.id, now))}
+              >
+                {choice.label}
+              </button>
+            ))}
+          </div>
+          <small className="field__hint">
+            Use the date on the case.
+            {isDateMissing(form.expiry)
+              ? " Not sure: the row shows a grey Date missing tag."
+              : ""}
+          </small>
+        </div>
         <label className="field field--wide">
           <span>Note</span>
           <input
@@ -414,13 +444,14 @@ export function ProductForm({
           <p>
             <b>{duplicate.name}</b>
             {duplicate.size ? ` ${duplicate.size}` : ""} already has barcode{" "}
-            {duplicate.barcode}: {duplicate.qty} in stock, expires{" "}
-            {shortDate(duplicate.expiry)}.
+            {duplicate.barcode}:             {duplicate.qty} in stock, expires{" "}
+            {duplicate.expiry ? shortDate(duplicate.expiry) : "date missing"}.
           </p>
           <p>
             Merge the quantity into that line and it becomes{" "}
-            {mergedPreview.qty} in stock, expiring {shortDate(mergedPreview.expiry)}. Its
-            name, size and prices stay. Or add it as a second line:
+            {mergedPreview.qty} in stock, expiring{" "}
+            {mergedPreview.expiry ? shortDate(mergedPreview.expiry) : "no known date"}.
+            Its name, size and prices stay. Or add it as a second line:
             use the Add to stock button below.
           </p>
           <button

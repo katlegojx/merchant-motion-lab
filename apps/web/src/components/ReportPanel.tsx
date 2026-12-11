@@ -1,8 +1,11 @@
 import { useMemo, useState } from "react";
 import { buildReport } from "@refiner/contract";
 
-import type { Product, WasteRecord } from "../data/types";
+import type { MarkdownRecord, Product, WasteRecord } from "../data/types";
 import { downloadCsv } from "../lib/csv";
+import type { CountSave } from "../lib/saves";
+import { savedThisWeek } from "../money/saved";
+import { SavedCard } from "./SavedCard";
 import { WastePanel } from "./WastePanel";
 
 type Props = {
@@ -12,6 +15,8 @@ type Props = {
   currency: string;
   address: string;
   waste: WasteRecord[];
+  markdowns: MarkdownRecord[];
+  saves: CountSave[];
 };
 
 export function ReportPanel({
@@ -21,10 +26,16 @@ export function ReportPanel({
   currency,
   address,
   waste,
+  markdowns,
+  saves,
 }: Props) {
   const report = useMemo(
     () => buildReport(products, now, storeName, currency),
     [products, now, storeName, currency],
+  );
+  const saved = useMemo(
+    () => savedThisWeek({ products, markdowns, saves, now }),
+    [products, markdowns, saves, now],
   );
   const [copied, setCopied] = useState<string | null>(null);
 
@@ -40,6 +51,8 @@ export function ReportPanel({
 
   return (
     <div className="stack">
+      <SavedCard figure={saved} currency={currency} />
+
       <section className="card">
         <header className="card__head">
           <h2>Manager report</h2>

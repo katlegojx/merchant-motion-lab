@@ -29,6 +29,7 @@ import {
 } from "./components/icons";
 import { ProductForm } from "./components/ProductForm";
 import { ReportPanel } from "./components/ReportPanel";
+import { SavedCard } from "./components/SavedCard";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { StockTable } from "./components/StockTable";
 import { StoreSetup } from "./components/StoreSetup";
@@ -59,6 +60,12 @@ import type {
 import { mergeInput } from "./lib/duplicates";
 import { friendlyError } from "./lib/errors";
 import { formatMoney } from "./lib/format";
+import {
+  loadCountSaves,
+  recordCountSave,
+  type CountSave,
+} from "./lib/saves";
+import { savedThisWeek } from "./money/saved";
 import { buildWasteRecord } from "./money/waste";
 import type { Planogram } from "./planogram/plan";
 import { getFirebase } from "./lib/firebase";
@@ -159,6 +166,9 @@ export default function App() {
   const [creating, setCreating] = useState(false);
   const [now, setNow] = useState(() => new Date());
 
+  /** The count saves this device has seen, for the money card and Settings. */
+  const [countSaves, setCountSaves] = useState<CountSave[]>([]);
+
   const [undo, setUndo] = useState<PendingUndo | null>(null);
   const [doneTasks, setDoneTasks] = useState<string[]>([]);
   const [stockPreset, setStockPreset] = useState<{
@@ -166,6 +176,19 @@ export default function App() {
     at: number;
   } | null>(null);
   const [firstRun, setFirstRun] = useState(false);
+
+  useEffect(() => {
+    if (!session || !storeId) {
+      setCountSaves([]);
+      return;
+    }
+    setCountSaves(loadCountSaves(session.uid, storeId));
+  }, [session, storeId]);
+
+  const savedFigure = useMemo(
+    () => savedThisWeek({ products, markdowns, saves: countSaves, now }),
+    [products, markdowns, countSaves, now],
+  );
 
   const [offline, setOffline] = useState(
     typeof navigator !== "undefined" ? !navigator.onLine : false,
@@ -635,10 +658,13 @@ export default function App() {
     }
   }
 
-  /** Quick count: one number straight onto the shelf, with the way back. */
-  async function saveCount(product: Product, qty: number) {
-    if (!repository || !storeId) return;
-    if (qty === product.qty) {
+  /**
+   * Quick count: one number and the date straight onto the shelf, with the way
+   * back. The date may be empty, which means it is not known yet.
+   */
+  async function saveCount(product: Product, qty: number, expiry: string) {
+    if (!repository || !storeId || !session) return;
+    if (qty === product.qty && expiry === product.expiry) {
       setSheet(null);
       return;
     }
@@ -647,8 +673,19 @@ export default function App() {
       await repository.updateProduct(storeId, product, {
         ...inputOf(product),
         qty,
+        expiry,
       });
       noteChange();
+      recordCountSave(session.uid, storeId, {
+        at: new Date().toISOString(),
+        productId: product.id,
+        name: product.name,
+        before: product.qty,
+        after: qty,
+        buy: product.buy,
+        expiry,
+      });
+      setCountSaves(loadCountSaves(session.uid, storeId));
       setSheet(null);
       setNotice(null);
       setUndo({
@@ -908,6 +945,9 @@ export default function App() {
                 doneIds={doneTasks}
                 showStrip={settings.appearance.freshnessStrip}
                 canEdit={can(role, "writeStock")}
+                saved={
+                  <SavedCard figure={savedFigure} currency={currency} />
+                }
                 onTick={tickTask}
                 onAct={actOnTask}
                 onSeeAll={() => {
@@ -1001,6 +1041,8 @@ export default function App() {
                 currency={currency}
                 address={settings.shop.address}
                 waste={waste}
+                markdowns={markdowns}
+                saves={countSaves}
               />
             ) : null}
 
@@ -1024,6 +1066,7 @@ export default function App() {
                 mode={session.mode}
                 store={store}
                 products={products}
+                countsThisWeek={savedFigure.counts}
                 learnOpen={learnOpen}
                 onSignOut={endSession}
               />
@@ -1045,8 +1088,9 @@ export default function App() {
         ) : sheet.kind === "count" ? (
           <CountSheet
             product={sheet.product}
+            now={now}
             busy={sheetBusy}
-            onSave={(count) => void saveCount(sheet.product, count)}
+            onSave={(count, expiry) => void saveCount(sheet.product, count, expiry)}
             onClose={() => setSheet(null)}
           />
         ) : (
