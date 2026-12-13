@@ -5,6 +5,7 @@ import {
   shelfPolicy,
 } from "@refiner/contract";
 
+import { hasNoPrice } from "../data/cloudProducts";
 import type { MarkdownRecord, Product } from "../data/types";
 import { isDateMissing } from "../lib/dates";
 import { formatMoney, shortDate } from "../lib/format";
@@ -235,7 +236,7 @@ export function StockTable({
                                 {formatMoney(markdown.oldSell, currency)}
                               </s>
                             </>
-                          ) : (
+                          ) : hasNoPrice(product) ? null : (
                             <>{" · "}{formatMoney(product.sell, currency)}</>
                           )}
                         </small>

@@ -6,7 +6,8 @@ import {
 
 import { getSupabase } from "../lib/supabase";
 import {
-  CLOUD_STATUS_REMOVED,
+  CLOUD_STATUS_IN_STOCK,
+  CLOUD_STATUS_TRASHED,
   rowFields,
   rowToProduct,
   type ProductRow,
@@ -81,7 +82,7 @@ function inputOf(product: Product): ProductInput {
 }
 
 const ROW_COLUMNS =
-  "id, name, barcode, quantity, expiry_date, status, size, created_by, updated_by";
+  "id, name, barcode, quantity, expiry_date, status, size, price, category, created_by, updated_by";
 
 /**
  * The shop's shelf in `public.products`, with a copy on this phone.
@@ -239,7 +240,7 @@ export function createCloudRepository(
       try {
         const { error } = await getSupabase()
           .from("products")
-          .update({ status: CLOUD_STATUS_REMOVED, updated_by: uid })
+          .update({ status: CLOUD_STATUS_TRASHED, updated_by: uid })
           .eq("id", product.id);
         if (error) throw new Error(error.message);
       } catch (caught) {
@@ -252,7 +253,9 @@ export function createCloudRepository(
       await local.restoreProduct(storeId, product);
       const clean = normaliseProductInput(inputOf(product));
       try {
-        const touched = await updateRow(product.id, clean, { status: "active" });
+        const touched = await updateRow(product.id, clean, {
+          status: CLOUD_STATUS_IN_STOCK,
+        });
         if (!touched) await insertRow(product.id, clean, product.createdBy);
         clearPending(product.id);
       } catch (caught) {
