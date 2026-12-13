@@ -96,9 +96,12 @@ const ROW_COLUMNS =
 export function createCloudRepository(
   uid: string,
   email: string,
+  fullName: string,
   onProblem: () => void,
 ): ShopRepository {
   const local = createLocalRepository({ seed: false });
+  // The profile's full name, else the part before the @ in the email.
+  const actorName = fullName.trim() || email.split("@")[0]?.trim() || email;
 
   /** One row in the shop's log. A failed log row never spoils the shelf write. */
   async function log(
@@ -107,6 +110,7 @@ export function createCloudRepository(
     productName: string,
     fromStatus: string | null,
     toStatus: string,
+    amount: number | null,
   ): Promise<void> {
     try {
       await writeEvent({
@@ -117,6 +121,8 @@ export function createCloudRepository(
         to_status: toStatus,
         actor_id: uid,
         actor_email: email,
+        amount,
+        actor_name: actorName,
       });
     } catch (caught) {
       console.warn("[refiner] event write failed", caught);
@@ -243,7 +249,14 @@ export function createCloudRepository(
       try {
         await insertRow(product.id, clean, createdBy);
         clearPending(product.id);
-        await log("add", product.id, clean.name, null, CLOUD_STATUS_IN_STOCK);
+        await log(
+          "add",
+          product.id,
+          clean.name,
+          null,
+          CLOUD_STATUS_IN_STOCK,
+          clean.qty,
+        );
       } catch (caught) {
         await report(caught, product.id);
       }
@@ -260,13 +273,34 @@ export function createCloudRepository(
 
         // One log row per kind of change, so a count and a new date both show.
         if (clean.qty !== product.qty) {
-          await log("count", product.id, clean.name, null, CLOUD_STATUS_IN_STOCK);
+          await log(
+            "count",
+            product.id,
+            clean.name,
+            null,
+            CLOUD_STATUS_IN_STOCK,
+            clean.qty,
+          );
         }
         if (clean.expiry !== product.expiry) {
-          await log("date", product.id, clean.name, null, CLOUD_STATUS_IN_STOCK);
+          await log(
+            "date",
+            product.id,
+            clean.name,
+            null,
+            CLOUD_STATUS_IN_STOCK,
+            clean.qty,
+          );
         }
         if (clean.sell !== product.sell) {
-          await log("markdown", product.id, clean.name, null, CLOUD_STATUS_IN_STOCK);
+          await log(
+            "markdown",
+            product.id,
+            clean.name,
+            null,
+            CLOUD_STATUS_IN_STOCK,
+            clean.qty,
+          );
         }
       } catch (caught) {
         await report(caught, product.id);
@@ -287,6 +321,7 @@ export function createCloudRepository(
           product.name,
           CLOUD_STATUS_IN_STOCK,
           CLOUD_STATUS_TRASHED,
+          product.qty,
         );
       } catch (caught) {
         console.warn("[refiner] cloud clear failed", caught);
@@ -309,6 +344,7 @@ export function createCloudRepository(
           clean.name,
           CLOUD_STATUS_TRASHED,
           CLOUD_STATUS_IN_STOCK,
+          null,
         );
       } catch (caught) {
         await report(caught, product.id);

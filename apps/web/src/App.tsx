@@ -254,7 +254,7 @@ export default function App() {
     // A real account keeps the shelf in the shop's cloud. The demo stays on
     // this phone, exactly as it was.
     if (session.signedIn) {
-      return createCloudRepository(session.uid, session.label, () =>
+      return createCloudRepository(session.uid, session.label, session.name, () =>
         setNotice(CLOUD_FAIL_LINE),
       );
     }

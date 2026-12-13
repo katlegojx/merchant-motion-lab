@@ -13,6 +13,10 @@ export type ProductEvent = {
   to_status: string | null;
   actor_id: string;
   actor_email: string;
+  /** The units the change was about, or null when there is no number. */
+  amount: number | null;
+  /** The person's full name from their profile, or null when it has none. */
+  actor_name: string | null;
   created_at: string;
 };
 
@@ -20,7 +24,7 @@ export type ProductEvent = {
 export type NewEvent = Omit<ProductEvent, "id" | "created_at">;
 
 const COLUMNS =
-  "id, product_id, product_name, action, from_status, to_status, actor_id, actor_email, created_at";
+  "id, product_id, product_name, action, from_status, to_status, actor_id, actor_email, amount, actor_name, created_at";
 
 const listeners = new Set<() => void>();
 
@@ -88,16 +92,31 @@ export function clockOf(iso: string): string {
   return `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
 }
 
-/** The email before the @, which is the closest thing to a name in the row. */
+/** The email before the @, used only when the row has no full name. */
 export function actorName(email: string): string {
   const name = (email ?? "").split("@")[0]?.trim() ?? "";
   return name || "Someone";
 }
 
-/** One plain line: "14:20 Katlego counted Coke 2L". */
+/** The row's full name, else the part before the @, else "Someone". */
+export function shownName(event: ProductEvent): string {
+  const name = (event.actor_name ?? "").trim();
+  return name || actorName(event.actor_email);
+}
+
+/** Actions where the unit count reads with the verb. */
+const SHOWS_AMOUNT: readonly EventAction[] = ["add", "count", "clear", "markdown"];
+
+/** One plain line: "14:20 Katlego counted 12 × Coke 2L". */
 export function eventLine(event: ProductEvent): string {
   const verb = VERB[event.action] ?? "changed";
   const time = clockOf(event.created_at);
-  const who = actorName(event.actor_email);
-  return `${time ? `${time} ` : ""}${who} ${verb} ${event.product_name}`;
+  const who = shownName(event);
+  const amount =
+    SHOWS_AMOUNT.includes(event.action) &&
+    typeof event.amount === "number" &&
+    Number.isFinite(event.amount)
+      ? `${String(event.amount)} × `
+      : "";
+  return `${time ? `${time} ` : ""}${who} ${verb} ${amount}${event.product_name}`;
 }
