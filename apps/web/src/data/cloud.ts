@@ -20,6 +20,18 @@ import type { Product, ShopRepository } from "./types";
 export const CLOUD_FAIL_LINE =
   "Saved on this phone only. The shop did not get it.";
 
+/** The shop's own words when a Staff member tries to change a price. */
+export const PRICE_GUARD_LINE =
+  "Only a manager can change a price or a category.";
+
+/** The shop's refusal shows as it is; any other failure gets the plain line. */
+function problemLine(caught: unknown): string {
+  const raw = caught instanceof Error ? caught.message : "";
+  return /only a manager can change a price or a category/i.test(raw)
+    ? PRICE_GUARD_LINE
+    : CLOUD_FAIL_LINE;
+}
+
 /**
  * Ids whose last cloud write failed. The phone copy is the truth for these, so
  * a cloud read must not replace it.
@@ -97,7 +109,7 @@ export function createCloudRepository(
   uid: string,
   email: string,
   fullName: string,
-  onProblem: () => void,
+  onProblem: (line: string) => void,
 ): ShopRepository {
   const local = createLocalRepository({ seed: false });
   // The profile's full name, else the part before the @ in the email.
@@ -166,7 +178,7 @@ export function createCloudRepository(
   async function report(caught: unknown, id: string): Promise<void> {
     console.warn("[refiner] cloud write failed", caught);
     markPending(id);
-    onProblem();
+    onProblem(problemLine(caught));
   }
 
   /** Bring the cloud shelf onto this phone, without losing phone-only lines. */
@@ -325,7 +337,7 @@ export function createCloudRepository(
         );
       } catch (caught) {
         console.warn("[refiner] cloud clear failed", caught);
-        onProblem();
+        onProblem(problemLine(caught));
       }
     },
 

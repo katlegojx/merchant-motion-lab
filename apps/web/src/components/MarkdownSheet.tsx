@@ -13,6 +13,8 @@ import { Sheet } from "./Sheet";
 type Props = {
   product: Product;
   currency: string;
+  /** A Staff member sees the price but cannot change it. */
+  priceLocked?: boolean;
   busy: boolean;
   onSave: (newSell: number) => void;
   /** Saves, then shows the shelf tag for this line. */
@@ -28,6 +30,7 @@ type Props = {
 export function MarkdownSheet({
   product,
   currency,
+  priceLocked = false,
   busy,
   onSave,
   onPrint,
@@ -37,6 +40,33 @@ export function MarkdownSheet({
   const [text, setText] = useState(suggestion.toFixed(2));
   const parsed = parsePrice(text);
   const warning = parsed === null ? null : belowCostWarning(parsed, product.buy);
+
+  if (priceLocked) {
+    return (
+      <Sheet
+        title="Mark this line down"
+        subtitle={`${product.name} · ${String(product.qty)} in stock`}
+        onClose={onClose}
+      >
+        <div className="sheet__body">
+          <div className="pricecard">
+            <p className="pricecard__old">Shelf price now</p>
+            <p className="pricecard__new">
+              {formatMoney(product.sell, currency)}
+            </p>
+          </div>
+          <p className="note">
+            Only the owner or a manager can change this.
+          </p>
+          <div className="form__actions">
+            <button className="btn btn--ghost" type="button" onClick={onClose}>
+              Close
+            </button>
+          </div>
+        </div>
+      </Sheet>
+    );
+  }
 
   return (
     <Sheet

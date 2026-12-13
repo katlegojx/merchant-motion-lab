@@ -1869,6 +1869,13 @@ fieldset.field > legend {
   margin-top: var(--s-1);
 }
 
+/* A value the person may read but not change: plain text, not an input. */
+.locked-value {
+  margin: 0;
+  padding: var(--s-2) 0;
+  font-weight: 600;
+}
+
 /* ------------------------------------------------------------- cost box */
 
 .costbox {

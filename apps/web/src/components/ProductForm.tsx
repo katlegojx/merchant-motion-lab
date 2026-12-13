@@ -32,6 +32,8 @@ type Props = {
   onAddValue: (kind: "size" | "category", value: string) => void;
   /** A fresh shop with nothing on the shelf yet. */
   firstRun?: boolean;
+  /** A Staff member sees the price and category but cannot change them. */
+  priceLocked?: boolean;
   onSubmit: (input: ProductInput) => Promise<void>;
   onMerge: (existing: Product, input: ProductInput) => Promise<void>;
   onCancel: () => void;
@@ -95,6 +97,7 @@ export function ProductForm({
   categories,
   onAddValue,
   firstRun = false,
+  priceLocked = false,
   onSubmit,
   onMerge,
   onCancel,
@@ -340,28 +343,39 @@ export function ProductForm({
         </div>
         <div className="field">
           <span>Category</span>
-          <select
-            value={categoryPick}
-            aria-label="Category"
-            onChange={(event) => setCategoryPick(event.target.value)}
-          >
-            <option value="">No category</option>
-            {categories.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-            <option value={OTHER}>Other</option>
-          </select>
-          {categoryPick === OTHER ? (
-            <input
-              value={categoryNew}
-              aria-label="New category"
-              placeholder="Frozen"
-              maxLength={40}
-              onChange={(event) => setCategoryNew(event.target.value)}
-            />
-          ) : null}
+          {priceLocked ? (
+            <>
+              <p className="locked-value">{categoryValue || "No category"}</p>
+              <small className="field__hint">
+                Only the owner or a manager can change this.
+              </small>
+            </>
+          ) : (
+            <>
+              <select
+                value={categoryPick}
+                aria-label="Category"
+                onChange={(event) => setCategoryPick(event.target.value)}
+              >
+                <option value="">No category</option>
+                {categories.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+                <option value={OTHER}>Other</option>
+              </select>
+              {categoryPick === OTHER ? (
+                <input
+                  value={categoryNew}
+                  aria-label="New category"
+                  placeholder="Frozen"
+                  maxLength={40}
+                  onChange={(event) => setCategoryNew(event.target.value)}
+                />
+              ) : null}
+            </>
+          )}
         </div>
         <label className="field">
           <span>Units</span>
@@ -386,18 +400,31 @@ export function ProductForm({
             placeholder="15.99"
           />
         </label>
-        <label className="field">
+        <div className="field">
           <span>Shelf price</span>
-          <input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="0.01"
-            value={form.sell}
-            onChange={(event) => set("sell", event.target.value)}
-            placeholder="21.99"
-          />
-        </label>
+          {priceLocked ? (
+            <>
+              <p className="locked-value">
+                {form.sell.trim()
+                  ? formatMoney(toNumber(form.sell), currency)
+                  : "No price yet"}
+              </p>
+              <small className="field__hint">
+                Only the owner or a manager can change this.
+              </small>
+            </>
+          ) : (
+            <input
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="0.01"
+              value={form.sell}
+              onChange={(event) => set("sell", event.target.value)}
+              placeholder="21.99"
+            />
+          )}
+        </div>
         <div className="field">
           <span>Use by date</span>
           <input

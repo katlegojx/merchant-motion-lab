@@ -49,7 +49,7 @@ import {
   type Tip,
 } from "./content/tips";
 import type { LessonTarget } from "./content/lessons";
-import { createCloudRepository, CLOUD_FAIL_LINE } from "./data/cloud";
+import { createCloudRepository } from "./data/cloud";
 import {
   watchProductEvents,
   type ProductEvent,
@@ -254,8 +254,11 @@ export default function App() {
     // A real account keeps the shelf in the shop's cloud. The demo stays on
     // this phone, exactly as it was.
     if (session.signedIn) {
-      return createCloudRepository(session.uid, session.label, session.name, () =>
-        setNotice(CLOUD_FAIL_LINE),
+      return createCloudRepository(
+        session.uid,
+        session.label,
+        session.name,
+        (line) => setNotice(line),
       );
     }
     return session.mode === "firestore"
@@ -1163,6 +1166,7 @@ export default function App() {
             {tab === "add" ? (
               <ProductForm
                 editing={editing}
+                priceLocked={session.shopRole === "Staff"}
                 products={products}
                 currency={currency}
                 sizes={settings.lists.sizes}
@@ -1257,6 +1261,7 @@ export default function App() {
           <MarkdownSheet
             product={sheet.product}
             currency={currency}
+            priceLocked={session.shopRole === "Staff"}
             busy={sheetBusy}
             onSave={(newSell) => void saveMarkdown(sheet.product, newSell, false)}
             onPrint={(newSell) => void saveMarkdown(sheet.product, newSell, true)}
