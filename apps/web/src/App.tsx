@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { signOut } from "firebase/auth";
 import {
   LATEST_SCHEMA_VERSION,
   ROLE_LABEL,
@@ -79,7 +78,8 @@ import { TAB_LABEL, type Tab } from "./lib/tabs";
 import { markTourSeen, tourSeen } from "./lib/tour";
 import { buildWasteRecord } from "./money/waste";
 import type { Planogram } from "./planogram/plan";
-import { getFirebase } from "./lib/firebase";
+import { endAuth } from "./lib/auth";
+import type { Session } from "./lib/session";
 import {
   APP_NAME,
   applyShopPolicy,
@@ -104,11 +104,7 @@ import {
   type ShiftTicks,
 } from "./today/shift";
 
-export type Session = {
-  uid: string;
-  label: string;
-  mode: "firestore" | "local";
-};
+export type { Session };
 
 const TABS: {
   id: Tab;
@@ -350,6 +346,11 @@ export default function App() {
     if (tab === "add" && !can(role, "writeStock")) setTab("today");
     if (tab === "team" && !can(role, "manageTeam")) setTab("today");
   }, [role, tab]);
+
+  // Staff have no Settings tab, including if the role arrives after a tap.
+  useEffect(() => {
+    if (session?.shopRole === "Staff" && tab === "settings") setTab("today");
+  }, [session, tab]);
 
   // The shop's numbers are written into the live policy that every screen reads.
   useEffect(() => {
@@ -828,13 +829,7 @@ export default function App() {
   }
 
   async function endSession() {
-    if (session?.mode === "firestore") {
-      try {
-        await signOut(getFirebase().auth);
-      } catch {
-        // The token expires on its own; the UI is already leaving.
-      }
-    }
+    if (session?.signedIn) await endAuth();
     setSession(null);
     setStores(null);
     setStoreId(null);
@@ -865,6 +860,11 @@ export default function App() {
         onSession={(next) => {
           setSession(next);
           setTab("today");
+          // The shop's profile name stands where the phone's name did.
+          if (next.name) {
+            setPersonName(savePersonName(next.name));
+            setNameStep(false);
+          }
         }}
       />
     );
@@ -873,6 +873,8 @@ export default function App() {
   const visibleTabs = TABS.filter((entry) => {
     if (entry.id === "add") return can(role, "writeStock");
     if (entry.id === "team") return can(role, "manageTeam");
+    // Only the profile's Staff role hides a tab for now.
+    if (entry.id === "settings") return session.shopRole !== "Staff";
     return true;
   });
 
@@ -922,12 +924,8 @@ export default function App() {
               {ROLE_LABEL[role]}
             </span>
           ) : null}
-          <span
-            className={
-              session.mode === "firestore" ? "tag tag--live" : "tag tag--local"
-            }
-          >
-            {session.mode === "firestore" ? "Firestore" : "Local demo"}
+          <span className={session.signedIn ? "tag tag--live" : "tag tag--local"}>
+            {session.signedIn ? "Signed in" : "Demo, no sign-in"}
           </span>
           <button className="btn btn--small btn--ghost" onClick={endSession}>
             Sign out
@@ -1265,8 +1263,8 @@ export default function App() {
           Data version <b>{LATEST_SCHEMA_VERSION}</b> · checked on read
         </span>
         <span>
-          {session.mode === "firestore"
-            ? "Saved to the cloud"
+          {session.signedIn
+            ? "Data stays on this phone"
             : "Demo: data stays in this browser"}
         </span>
       </footer>

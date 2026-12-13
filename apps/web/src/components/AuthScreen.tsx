@@ -1,84 +1,82 @@
-import { useEffect, useState, type FormEvent } from "react";
-import {
-  createUserWithEmailAndPassword,
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-} from "firebase/auth";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { firebaseConfigured, getFirebase, useEmulators } from "../lib/firebase";
+import {
+  NO_PROFILE_LINE,
+  resumeSession,
+  signInWithEmail,
+} from "../lib/auth";
+import { DEMO_SESSION, type Session } from "../lib/session";
+import { supabaseConfigured } from "../lib/supabase";
 import { APP_NAME } from "../settings/settings";
-import type { Session } from "../App";
 
 type Props = { onSession: (session: Session) => void };
-
-function friendlyAuthError(error: unknown): string {
-  const code = (error as { code?: string } | null)?.code ?? "";
-  switch (code) {
-    case "auth/invalid-email":
-      return "That email address does not look right.";
-    case "auth/missing-password":
-      return "Enter a password.";
-    case "auth/weak-password":
-      return "Use at least six characters.";
-    case "auth/email-already-in-use":
-      return "That email already has an account — sign in instead.";
-    case "auth/invalid-credential":
-    case "auth/wrong-password":
-    case "auth/user-not-found":
-      return "Email or password is incorrect.";
-    case "auth/operation-not-allowed":
-      return "Email/password sign-in is not enabled on this Firebase project.";
-    case "auth/network-request-failed":
-      return "Could not reach Firebase. Check the connection, or start the emulators.";
-    default:
-      return "Sign-in failed. Check the email and password, then try again.";
-  }
-}
 
 export function AuthScreen({ onSession }: Props) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(supabaseConfigured);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!firebaseConfigured) return;
+  // The parent may re-render on its clock, but the session check runs once.
+  const sessionRef = useRef(onSession);
+  sessionRef.current = onSession;
 
-    let cancelled = false;
-    const { auth } = getFirebase();
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (cancelled || !user) return;
-      onSession({
-        uid: user.uid,
-        label: user.email ?? "signed-in user",
-        mode: "firestore",
+  useEffect(() => {
+    if (!supabaseConfigured) return;
+
+    let active = true;
+    resumeSession()
+      .then((result) => {
+        if (!active) return;
+        if (result?.kind === "ok") {
+          sessionRef.current(result.session);
+          return;
+        }
+        if (result?.kind === "no-profile") setError(NO_PROFILE_LINE);
+        setChecking(false);
+      })
+      .catch(() => {
+        if (active) setChecking(false);
       });
-    });
 
     return () => {
-      cancelled = true;
-      unsubscribe();
+      active = false;
     };
-  }, [onSession]);
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError(null);
-    try {
-      const { auth } = getFirebase();
-      if (creating) {
-        await createUserWithEmailAndPassword(auth, email.trim(), password);
-      } else {
-        await signInWithEmailAndPassword(auth, email.trim(), password);
-      }
-      // onAuthStateChanged hands the session to the app.
-    } catch (caught) {
-      setError(friendlyAuthError(caught));
-    } finally {
-      setBusy(false);
+
+    const result = await signInWithEmail(email, password);
+    if (result.kind === "ok") {
+      // The app takes over this screen.
+      sessionRef.current(result.session);
+      return;
     }
+    setError(result.kind === "no-profile" ? NO_PROFILE_LINE : result.message);
+    setBusy(false);
+  }
+
+  if (checking) {
+    return (
+      <main className="auth">
+        <div className="auth__card">
+          <div className="brand">
+            <span className="brand__mark" aria-hidden="true">
+              M
+            </span>
+            <div>
+              <h1>{APP_NAME}</h1>
+              <p>Stock and use by dates</p>
+            </div>
+          </div>
+          <p className="note">Checking your sign-in…</p>
+        </div>
+      </main>
+    );
   }
 
   return (
@@ -94,7 +92,7 @@ export function AuthScreen({ onSession }: Props) {
           </div>
         </div>
 
-        {firebaseConfigured ? (
+        {supabaseConfigured ? (
           <form onSubmit={submit} className="stack">
             <label className="field">
               <span>Email</span>
@@ -111,9 +109,8 @@ export function AuthScreen({ onSession }: Props) {
               <span>Password</span>
               <input
                 type="password"
-                autoComplete={creating ? "new-password" : "current-password"}
+                autoComplete="current-password"
                 required
-                minLength={6}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="••••••••"
@@ -123,54 +120,39 @@ export function AuthScreen({ onSession }: Props) {
             {error ? <p className="alert alert--error">{error}</p> : null}
 
             <button className="btn btn--primary" type="submit" disabled={busy}>
-              {busy ? "Working…" : creating ? "Create account" : "Sign in"}
+              {busy ? "Signing in…" : "Sign in"}
             </button>
-            <button
-              className="link"
-              type="button"
-              onClick={() => {
-                setCreating((value) => !value);
-                setError(null);
-              }}
-            >
-              {creating
-                ? "I already have an account"
-                : "Create an account for this store"}
-            </button>
-            {useEmulators ? (
-              <p className="note">Using the local emulator suite.</p>
-            ) : null}
           </form>
         ) : (
           <div className="stack">
             <p className="note">
-              No Firebase project is configured, so this build cannot sign in.
-              Set <code>VITE_FIREBASE_API_KEY</code>,{" "}
-              <code>VITE_FIREBASE_PROJECT_ID</code> and{" "}
-              <code>VITE_FIREBASE_APP_ID</code> in{" "}
-              <code>apps/web/.env.local</code> to use a real project.
+              Sign-in is not set up in this build. Set{" "}
+              <code>VITE_SUPABASE_URL</code> and{" "}
+              <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> in{" "}
+              <code>apps/web/.env.local</code> to use a real shop account.
             </p>
-            <p className="note">
-              The demo below writes the same generation-4 documents to this
-              browser only. It is for looking at the app, not for running a
-              store.
-            </p>
+            {error ? <p className="alert alert--error">{error}</p> : null}
           </div>
         )}
 
-        <button
-          className="btn btn--ghost"
-          type="button"
-          onClick={() =>
-            onSession({ uid: "local_demo", label: "Local demo", mode: "local" })
-          }
-        >
-          Open local demo
-        </button>
+        <div className="stack auth__demo">
+          <p className="note">
+            <b>Demo, no sign-in.</b> It shows the app on this phone only. Anyone
+            holding the phone can change the shop, so do not use it for a real
+            shop.
+          </p>
+          <button
+            className="btn btn--ghost"
+            type="button"
+            onClick={() => onSession(DEMO_SESSION)}
+          >
+            Open local demo
+          </button>
+        </div>
       </div>
       <p className="auth__foot">
-        Every document carries <code>schemaVersion</code>. Reads are upcast to
-        the current generation before they reach the screen.
+        Sign-in is checked by the shop's account service. The publishable key in
+        this app cannot read every shop on its own.
       </p>
     </main>
   );

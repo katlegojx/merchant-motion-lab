@@ -674,7 +674,9 @@ export function SettingsPanel({
       <section className="card group">
         <header className="group__head">
           <h2>Account</h2>
-          <p className="note">You are on {deviceName()}. Signed in as {uid}.</p>
+          <p className="note">
+            You are on {deviceName()}. Signed in as {login.trim() || "Local demo"}.
+          </p>
         </header>
 
         {mode === "firestore" ? (
@@ -728,8 +730,7 @@ export function SettingsPanel({
           </form>
         ) : (
           <p className="alert alert--soft">
-            The local demo has no password. Sign in with a Firebase account to
-            change one here.
+            The password belongs to the sign-in service. The demo has none.
           </p>
         )}
 
