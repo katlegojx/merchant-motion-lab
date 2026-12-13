@@ -1,11 +1,11 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState } from "react";
 import { LATEST_SCHEMA_VERSION } from "@refiner/contract";
 
 import { LESSONS } from "../content/lessons";
 import type { Store } from "../data/types";
 import { applyBackup, readBackup, saveBackup } from "../lib/backup";
+import { NewPasswordForm } from "./NewPasswordForm";
 import { LOCK_CHOICES, lockLine, type LockMinutes } from "../lib/lock";
-import { changePassword, passwordMessage } from "../lib/password";
 import {
   APP_NAME,
   DENSITY_LABEL,
@@ -31,6 +31,8 @@ type Props = {
   mode: "firestore" | "local";
   /** True when the shelf is kept in the shop's cloud database. */
   cloud: boolean;
+  /** True for a real account; the demo has no password to change. */
+  signedIn: boolean;
   store: Store | null;
   /** Saves recorded by the quick count this week, from this device. */
   countsThisWeek: number;
@@ -174,6 +176,7 @@ export function SettingsPanel({
   uid,
   mode,
   cloud,
+  signedIn,
   store,
   countsThisWeek,
   personName,
@@ -186,14 +189,8 @@ export function SettingsPanel({
   onLockMinutes,
   onSignOut,
 }: Props) {
-  const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [passwordBusy, setPasswordBusy] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState("");
-  const [passwordOk, setPasswordOk] = useState<string | null>(null);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
   /** The one line under the backup buttons: what happened, or what to do. */
   const [backupLine, setBackupLine] = useState<string | null>(null);
 
@@ -209,34 +206,6 @@ export function SettingsPanel({
       ...now,
       appearance: { ...now.appearance, [key]: value },
     }));
-
-  async function submitPassword(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPasswordOk(null);
-    setPasswordError(null);
-
-    if (next.length < 6) {
-      setPasswordError("Use at least six characters for the new password.");
-      return;
-    }
-    if (next !== confirm) {
-      setPasswordError("The two new passwords do not match.");
-      return;
-    }
-
-    setPasswordBusy(true);
-    try {
-      await changePassword(current, next);
-      setPasswordOk("Password changed. Use the new one next time you sign in.");
-      setCurrent("");
-      setNext("");
-      setConfirm("");
-    } catch (caught) {
-      setPasswordError(passwordMessage(caught));
-    } finally {
-      setPasswordBusy(false);
-    }
-  }
 
   const backupFile = useRef<HTMLInputElement>(null);
 
@@ -714,60 +683,17 @@ export function SettingsPanel({
           </div>
         </header>
 
-        {mode === "firestore" ? (
-          <form className="rows" onSubmit={submitPassword}>
+        {signedIn ? (
+          <>
             <div className="row">
               <div className="row__label">
-                <b>Change password</b>
-                <small>Your current password, then the new one twice.</small>
+                <b>Change my password</b>
+                <small>At least 8 characters. Type it twice.</small>
               </div>
             </div>
-            <div className="row">
-              <label className="field grow">
-                <span>Current password</span>
-                <input
-                  type="password"
-                  autoComplete="current-password"
-                  value={current}
-                  onChange={(event) => setCurrent(event.target.value)}
-                />
-              </label>
-              <label className="field grow">
-                <span>New password</span>
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  value={next}
-                  onChange={(event) => setNext(event.target.value)}
-                />
-              </label>
-              <label className="field grow">
-                <span>Repeat new password</span>
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirm}
-                  onChange={(event) => setConfirm(event.target.value)}
-                />
-              </label>
-            </div>
-            {passwordError ? (
-              <p className="alert alert--error">{passwordError}</p>
-            ) : null}
-            {passwordOk ? <p className="alert alert--ok">{passwordOk}</p> : null}
-            <button
-              className="btn btn--primary"
-              type="submit"
-              disabled={passwordBusy}
-            >
-              {passwordBusy ? "Changing…" : "Change password"}
-            </button>
-          </form>
-        ) : (
-          <p className="alert alert--soft">
-            The password belongs to the sign-in service. The demo has none.
-          </p>
-        )}
+            <NewPasswordForm />
+          </>
+        ) : null}
 
         <div className="row">
           <div className="row__label">

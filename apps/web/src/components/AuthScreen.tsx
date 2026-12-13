@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   NO_PROFILE_LINE,
   resumeSession,
+  sendResetMail,
   signInWithEmail,
 } from "../lib/auth";
 import { DEMO_SESSION, type Session } from "../lib/session";
@@ -21,6 +22,8 @@ export function AuthScreen({ onSession, notice = null }: Props) {
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(supabaseConfigured);
   const [error, setError] = useState<string | null>(null);
+  /** The one line after "Forgot my password?". */
+  const [resetLine, setResetLine] = useState<string | null>(null);
 
   // The parent may re-render on its clock, but the session check runs once.
   const sessionRef = useRef(onSession);
@@ -48,6 +51,27 @@ export function AuthScreen({ onSession, notice = null }: Props) {
       active = false;
     };
   }, []);
+
+  /** Send the reset mail to the email already typed in the field. */
+  async function forgot() {
+    setError(null);
+    setResetLine(null);
+    const clean = email.trim();
+    if (!clean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+      setError("Type your email first.");
+      return;
+    }
+
+    try {
+      await sendResetMail(clean);
+    } catch (caught) {
+      // The same line follows either way: it never says who has an account.
+      console.warn("[refiner]", caught);
+    }
+    setResetLine(
+      "If that email is in the shop, a reset mail is on its way. Check the Spam folder too.",
+    );
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -123,7 +147,16 @@ export function AuthScreen({ onSession, notice = null }: Props) {
               />
             </label>
 
+            <button
+              className="link"
+              type="button"
+              onClick={() => void forgot()}
+            >
+              Forgot my password?
+            </button>
+
             {error ? <p className="alert alert--error">{error}</p> : null}
+            {resetLine ? <p className="alert alert--ok">{resetLine}</p> : null}
 
             <button className="btn btn--primary" type="submit" disabled={busy}>
               {busy ? "Signing in…" : "Sign in"}

@@ -10,6 +10,7 @@ import {
 
 import { AuthScreen } from "./components/AuthScreen";
 import { LockScreen } from "./components/LockScreen";
+import { RecoveryScreen } from "./components/RecoveryScreen";
 import { CountSheet } from "./components/CountSheet";
 import { HelperChat } from "./components/HelperChat";
 import { LessonCard } from "./components/LessonCard";
@@ -92,7 +93,9 @@ import {
   saveLockMinutes,
   type LockMinutes,
 } from "./lib/lock";
+import { clearRecoveryUrl, isRecoveryLink } from "./lib/recovery";
 import type { Session } from "./lib/session";
+import { getSupabase, supabaseConfigured } from "./lib/supabase";
 import {
   APP_NAME,
   applyShopPolicy,
@@ -174,6 +177,10 @@ export default function App() {
   const lastActive = useRef(Date.now());
   /** One plain line for the sign-in screen, e.g. after too many tries. */
   const [authNote, setAuthNote] = useState<string | null>(null);
+  /** True while a reset mail's link is in the address. */
+  const [recovery, setRecovery] = useState(
+    () => supabaseConfigured && isRecoveryLink(window.location.href),
+  );
   const [stores, setStores] = useState<Store[] | null>(null);
   const [storeId, setStoreId] = useState<string | null>(null);
   const [store, setStore] = useState<Store | null>(null);
@@ -445,6 +452,15 @@ export default function App() {
     const timer = window.setTimeout(() => setNotice(null), 4000);
     return () => window.clearTimeout(timer);
   }, [notice]);
+
+  // A reset link signs the person in as it opens; wait for that session so the
+  // new password can be saved straight away.
+  useEffect(() => {
+    if (!recovery) return;
+    void getSupabase()
+      .auth.getSession()
+      .catch(() => null);
+  }, [recovery]);
 
   /* ------------------------------------------------------- the lock */
 
@@ -950,6 +966,17 @@ export default function App() {
 
   /* ----------------------------------------------------------- render */
 
+  if (recovery) {
+    return (
+      <RecoveryScreen
+        onClose={() => {
+          clearRecoveryUrl();
+          setRecovery(false);
+        }}
+      />
+    );
+  }
+
   if (!session) {
     return (
       <AuthScreen
@@ -1300,6 +1327,7 @@ export default function App() {
                 onSaveName={(name) => setPersonName(savePersonName(name))}
                 onTour={() => setTourStep(0)}
                 learnOpen={learnOpen}
+                signedIn={session.signedIn}
                 lockMinutes={lockMinutes}
                 canChangeLock={
                   session.signedIn &&

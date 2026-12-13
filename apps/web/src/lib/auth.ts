@@ -109,6 +109,15 @@ export async function signInWithEmail(
   return sessionFor(data.user.id, data.user.email ?? email.trim());
 }
 
+/** Send the sign-in service's own reset mail. */
+export async function sendResetMail(email: string): Promise<void> {
+  if (!supabaseConfigured) throw new Error("Sign-in is not set up in this build.");
+  const { error } = await getSupabase().auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: `${window.location.origin}${window.location.pathname}`,
+  });
+  if (error) throw new Error(error.message);
+}
+
 /** The result of asking for the password of the person already signed in. */
 export type PasswordCheck = "ok" | "wrong" | "failed";
 
