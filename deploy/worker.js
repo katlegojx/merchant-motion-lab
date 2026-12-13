@@ -27,8 +27,27 @@ export default {
   },
 };
 
+/**
+ * The lock-down for the published site: the app's own files, the shop
+ * database, and images from the app or a data: picture. Nothing else.
+ * Styles need 'unsafe-inline' because React writes a few style attributes.
+ */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self' https://jtrazntehcwbwhlwanki.supabase.co wss://jtrazntehcwbwhlwanki.supabase.co",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+
 function withHeaders(response) {
   const headers = new Headers(response.headers);
+  headers.set("Content-Security-Policy", CSP);
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("Permissions-Policy", "camera=(self), microphone=(), geolocation=()");

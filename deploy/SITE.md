@@ -10,10 +10,18 @@ The app is a static single-page build. `deploy/worker.js` serves the files and
 falls back to `index.html` for every other path, so a refresh or a reset link
 opens the app.
 
+## The published build
+
+`VITE_SHOW_DEMO=off` hides the demo button on the live address. A development
+build leaves the flag unset, so the demo stays for local work.
+
+`deploy/worker.js` also sets the Content-Security-Policy header on every file it
+serves: the app's own files, the shop database address, and data: images.
+
 ## To publish a new build
 
 ```sh
-cd apps/web && npm run build
+cd apps/web && npm run build:site
 cd ../.. && rm -rf deploy/public && mkdir -p deploy/public
 cp -r apps/web/dist/. deploy/public/
 ```

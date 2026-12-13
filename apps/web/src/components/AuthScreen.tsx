@@ -10,6 +10,12 @@ import { DEMO_SESSION, type Session } from "../lib/session";
 import { supabaseConfigured } from "../lib/supabase";
 import { APP_NAME } from "../settings/settings";
 
+/**
+ * The demo button. The published build sets VITE_SHOW_DEMO=off, so the live
+ * address has no demo. A development build keeps it.
+ */
+export const SHOW_DEMO = import.meta.env.VITE_SHOW_DEMO !== "off";
+
 type Props = {
   onSession: (session: Session) => void;
   /** One plain line, e.g. after too many tries on the lock screen. */
@@ -174,20 +180,22 @@ export function AuthScreen({ onSession, notice = null }: Props) {
           </div>
         )}
 
-        <div className="stack auth__demo">
-          <p className="note">
-            <b>Demo, no sign-in.</b> It shows the app on this phone only. Anyone
-            holding the phone can change the shop, so do not use it for a real
-            shop.
-          </p>
-          <button
-            className="btn btn--ghost"
-            type="button"
-            onClick={() => onSession(DEMO_SESSION)}
-          >
-            Open local demo
-          </button>
-        </div>
+        {SHOW_DEMO ? (
+          <div className="stack auth__demo">
+            <p className="note">
+              <b>Demo, no sign-in.</b> It shows the app on this phone only.
+              Anyone holding the phone can change the shop, so do not use it for
+              a real shop.
+            </p>
+            <button
+              className="btn btn--ghost"
+              type="button"
+              onClick={() => onSession(DEMO_SESSION)}
+            >
+              Open local demo
+            </button>
+          </div>
+        ) : null}
       </div>
       <p className="auth__foot">
         Sign-in is checked by the shop's account service. The publishable key in
