@@ -9,6 +9,7 @@ import {
 } from "@refiner/contract";
 
 import { AuthScreen } from "./components/AuthScreen";
+import { CodeGateScreen } from "./components/CodeGateScreen";
 import { LockScreen } from "./components/LockScreen";
 import { RecoveryScreen } from "./components/RecoveryScreen";
 import { CountSheet } from "./components/CountSheet";
@@ -93,6 +94,7 @@ import {
   saveLockMinutes,
   type LockMinutes,
 } from "./lib/lock";
+import { needsPhoneCode } from "./lib/mfa";
 import { clearRecoveryUrl, isRecoveryLink } from "./lib/recovery";
 import type { Session } from "./lib/session";
 import { getSupabase, supabaseConfigured } from "./lib/supabase";
@@ -170,6 +172,11 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   /** The phone lock: true means the password screen covers the app. */
   const [locked, setLocked] = useState(false);
+  /**
+   * The second lock: true when the person must type a phone code before the
+   * shop opens. Null means the app is still asking the sign-in service.
+   */
+  const [codeGate, setCodeGate] = useState<boolean | null>(false);
   const [lockMinutes, setLockMinutes] = useState<LockMinutes>(
     DEFAULT_LOCK_MINUTES,
   );
@@ -500,6 +507,30 @@ export default function App() {
       window.clearInterval(timer);
     };
   }, [session, lockMinutes]);
+
+  useEffect(() => {
+    if (!session?.signedIn) {
+      setCodeGate(false);
+      return;
+    }
+
+    // The sign-in service says whether the account has a code set up. Until it
+    // answers, the shop stays closed.
+    let active = true;
+    setCodeGate(null);
+    needsPhoneCode()
+      .then((needed) => {
+        if (active) setCodeGate(needed);
+      })
+      .catch(() => {
+        // A network slip must not lock the shop; the password still stands.
+        if (active) setCodeGate(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [session]);
 
   /* ------------------------------------------------------ the shop log */
 
@@ -941,6 +972,7 @@ export default function App() {
   async function endSession(note: string | null = null) {
     if (session?.signedIn) await endAuth();
     setLocked(false);
+    setCodeGate(false);
     setAuthNote(note);
     setSession(null);
     setStores(null);
@@ -991,6 +1023,22 @@ export default function App() {
             setNameStep(false);
           }
         }}
+      />
+    );
+  }
+
+  // The phone code comes first: no shop data and no tabs behind it.
+  if (session.signedIn && codeGate !== false) {
+    return (
+      <CodeGateScreen
+        email={session.label}
+        checking={codeGate === null}
+        onOpen={() => {
+          // The person just proved who they are; the quiet spell starts now.
+          lastActive.current = Date.now();
+          setCodeGate(false);
+        }}
+        onSignOut={() => void endSession()}
       />
     );
   }

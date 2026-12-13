@@ -508,6 +508,27 @@ div.alert--error {
   margin: var(--s-4) 0 var(--s-3);
 }
 
+/* ---------- the phone code lock ---------- */
+.phone-code {
+  padding: var(--s-4) 0;
+}
+
+.phone-code__qr {
+  width: min(220px, 60vw);
+  height: auto;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 8px;
+}
+
+.phone-code__secret {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  word-break: break-all;
+}
+
 .auth__card .brand h1 {
   font-size: var(--fs-h);
 }

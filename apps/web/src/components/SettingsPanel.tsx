@@ -5,6 +5,7 @@ import { LESSONS } from "../content/lessons";
 import type { Store } from "../data/types";
 import { applyBackup, readBackup, saveBackup } from "../lib/backup";
 import { NewPasswordForm } from "./NewPasswordForm";
+import { PhoneCodeLock } from "./PhoneCodeLock";
 import { LOCK_CHOICES, lockLine, type LockMinutes } from "../lib/lock";
 import {
   APP_NAME,
@@ -682,6 +683,8 @@ export function SettingsPanel({
             ) : null}
           </div>
         </header>
+
+        {signedIn ? <PhoneCodeLock /> : null}
 
         {signedIn ? (
           <>
