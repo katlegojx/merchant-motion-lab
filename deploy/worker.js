@@ -38,7 +38,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
-  "connect-src 'self' https://jtrazntehcwbwhlwanki.supabase.co wss://jtrazntehcwbwhlwanki.supabase.co",
+  "connect-src 'self' https://jtrazntehcwbwhlwanki.supabase.co wss://jtrazntehcwbwhlwanki.supabase.co https://text.pollinations.ai",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
