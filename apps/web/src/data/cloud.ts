@@ -1,0 +1,263 @@
+import {
+  createStoreProduct,
+  normaliseProductInput,
+  type ProductInput,
+} from "@refiner/contract";
+
+import { getSupabase } from "../lib/supabase";
+import {
+  CLOUD_STATUS_REMOVED,
+  rowFields,
+  rowToProduct,
+  type ProductRow,
+} from "./cloudProducts";
+import { createLocalRepository } from "./local";
+import type { Product, ShopRepository } from "./types";
+
+/** The one plain line a failed cloud write shows. */
+export const CLOUD_FAIL_LINE =
+  "Saved on this phone only. The shop did not get it.";
+
+/**
+ * Ids whose last cloud write failed. The phone copy is the truth for these, so
+ * a cloud read must not replace it.
+ */
+const PENDING_KEY = "merchant.cloud.pending.v1";
+
+function newId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `local_${String(Date.now())}_${Math.random().toString(16).slice(2)}`;
+}
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+function pendingIds(): Set<string> {
+  try {
+    const raw = window.localStorage.getItem(PENDING_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return new Set(Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function savePending(ids: Set<string>): void {
+  try {
+    window.localStorage.setItem(PENDING_KEY, JSON.stringify([...ids]));
+  } catch {
+    // A blocked store only costs the note; the line itself is still on the phone.
+  }
+}
+
+function markPending(id: string): void {
+  const ids = pendingIds();
+  ids.add(id);
+  savePending(ids);
+}
+
+function clearPending(id: string): void {
+  const ids = pendingIds();
+  if (!ids.delete(id)) return;
+  savePending(ids);
+}
+
+/** The plain input a shelf line carries. */
+function inputOf(product: Product): ProductInput {
+  return {
+    barcode: product.barcode,
+    name: product.name,
+    size: product.size,
+    category: product.category,
+    qty: product.qty,
+    buy: product.buy,
+    sell: product.sell,
+    expiry: product.expiry,
+    note: product.note,
+  };
+}
+
+const ROW_COLUMNS =
+  "id, name, barcode, quantity, expiry_date, status, size, created_by, updated_by";
+
+/**
+ * The shop's shelf in `public.products`, with a copy on this phone.
+ *
+ * Every write lands on the phone first and the cloud second. If the cloud says
+ * no, the line stays and the app says so; the person's work is never lost, and
+ * a cloud row is never deleted — a cleared line gets `status = removed`.
+ */
+export function createCloudRepository(
+  uid: string,
+  onProblem: () => void,
+): ShopRepository {
+  const local = createLocalRepository({ seed: false });
+
+  async function fetchRows(): Promise<ProductRow[]> {
+    const { data, error } = await getSupabase()
+      .from("products")
+      .select(ROW_COLUMNS);
+    if (error) throw new Error(error.message);
+    return (data ?? []) as ProductRow[];
+  }
+
+  async function insertRow(
+    id: string,
+    input: ProductInput,
+    createdBy: string,
+  ): Promise<void> {
+    const { error } = await getSupabase()
+      .from("products")
+      .insert({ id, ...rowFields(input), created_by: createdBy || uid });
+    if (error) throw new Error(error.message);
+  }
+
+  /** Returns false when no row carries that id. */
+  async function updateRow(
+    id: string,
+    input: ProductInput,
+    patch: Record<string, unknown> = {},
+  ): Promise<boolean> {
+    const { data, error } = await getSupabase()
+      .from("products")
+      .update({ ...rowFields(input), ...patch, updated_by: uid })
+      .eq("id", id)
+      .select("id");
+    if (error) throw new Error(error.message);
+    return Array.isArray(data) && data.length > 0;
+  }
+
+  async function report(caught: unknown, id: string): Promise<void> {
+    console.warn("[refiner] cloud write failed", caught);
+    markPending(id);
+    onProblem();
+  }
+
+  /** Bring the cloud shelf onto this phone, without losing phone-only lines. */
+  async function syncFromCloud(
+    storeId: string,
+    current: () => Product[],
+  ): Promise<void> {
+    let rows: ProductRow[];
+    try {
+      rows = await fetchRows();
+    } catch (caught) {
+      console.warn("[refiner] cloud read failed", caught);
+      return;
+    }
+
+    const pending = pendingIds();
+    const onCloud = new Set(rows.map((row) => row.id));
+
+    for (const row of rows) {
+      if (pending.has(row.id)) continue;
+      let product: Product | null = null;
+      try {
+        product = rowToProduct(row);
+      } catch (caught) {
+        // One unreadable row must not hide the rest of the shelf.
+        console.warn("[refiner] cloud row skipped", row.id, caught);
+        continue;
+      }
+      if (product) {
+        // Same id and same fields: the phone copy is replaced by the shop copy.
+        await local.restoreProduct(storeId, product);
+        continue;
+      }
+      // Cleared in the cloud: hide it here too, but never delete a cloud row.
+      const copy = current().find((entry) => entry.id === row.id);
+      if (copy) await local.removeProduct(storeId, copy);
+    }
+
+    // Lines the cloud does not have wait on this phone, so a failed write is
+    // never thrown away by the next start.
+    for (const product of current()) {
+      if (!onCloud.has(product.id)) markPending(product.id);
+    }
+  }
+
+  return {
+    ...local,
+
+    async listStores(signedUid) {
+      const stores = await local.listStores(signedUid);
+      if (stores.length > 0) return stores;
+      // A new phone still needs a shop to hold the cloud shelf.
+      return [await local.createStore(signedUid, "My shop")];
+    },
+
+    watchProducts(storeId, onData, onError) {
+      let latest: Product[] = [];
+      const offLocal = local.watchProducts(
+        storeId,
+        (list) => {
+          latest = list;
+          onData(list);
+        },
+        onError,
+      );
+      void syncFromCloud(storeId, () => latest).catch((caught: unknown) => {
+        console.warn("[refiner] cloud sync failed", caught);
+      });
+      return offLocal;
+    },
+
+    async createProduct(storeId, createdBy, input) {
+      const clean = normaliseProductInput(input);
+      const product: Product = {
+        ...createStoreProduct(clean, { createdBy: createdBy || uid, now: nowIso() }),
+        id: newId(),
+      };
+      // The phone keeps the line first, so a failed cloud write loses nothing.
+      await local.restoreProduct(storeId, product);
+      try {
+        await insertRow(product.id, clean, createdBy);
+        clearPending(product.id);
+      } catch (caught) {
+        await report(caught, product.id);
+      }
+    },
+
+    async updateProduct(storeId, product, input) {
+      const clean = normaliseProductInput(input);
+      await local.updateProduct(storeId, product, clean);
+      try {
+        const touched = await updateRow(product.id, clean);
+        // A line the cloud never got is inserted now instead of failing again.
+        if (!touched) await insertRow(product.id, clean, product.createdBy);
+        clearPending(product.id);
+      } catch (caught) {
+        await report(caught, product.id);
+      }
+    },
+
+    async removeProduct(storeId, product) {
+      await local.removeProduct(storeId, product);
+      try {
+        const { error } = await getSupabase()
+          .from("products")
+          .update({ status: CLOUD_STATUS_REMOVED, updated_by: uid })
+          .eq("id", product.id);
+        if (error) throw new Error(error.message);
+      } catch (caught) {
+        console.warn("[refiner] cloud clear failed", caught);
+        onProblem();
+      }
+    },
+
+    async restoreProduct(storeId, product) {
+      await local.restoreProduct(storeId, product);
+      const clean = normaliseProductInput(inputOf(product));
+      try {
+        const touched = await updateRow(product.id, clean, { status: "active" });
+        if (!touched) await insertRow(product.id, clean, product.createdBy);
+        clearPending(product.id);
+      } catch (caught) {
+        await report(caught, product.id);
+      }
+    },
+  };
+}

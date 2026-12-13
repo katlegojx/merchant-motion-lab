@@ -28,6 +28,8 @@ type Props = {
   update: (change: (current: Settings) => Settings) => void;
   uid: string;
   mode: "firestore" | "local";
+  /** True when the shelf is kept in the shop's cloud database. */
+  cloud: boolean;
   store: Store | null;
   /** Saves recorded by the quick count this week, from this device. */
   countsThisWeek: number;
@@ -165,6 +167,7 @@ export function SettingsPanel({
   update,
   uid,
   mode,
+  cloud,
   store,
   countsThisWeek,
   personName,
@@ -676,6 +679,9 @@ export function SettingsPanel({
           <h2>Account</h2>
           <p className="note">
             You are on {deviceName()}. Signed in as {login.trim() || "Local demo"}.
+          </p>
+          <p className="savedline">
+            This shop: <b>{cloud ? "in the cloud" : "on this phone"}</b>
           </p>
         </header>
 

@@ -49,6 +49,7 @@ import {
   type Tip,
 } from "./content/tips";
 import type { LessonTarget } from "./content/lessons";
+import { createCloudRepository, CLOUD_FAIL_LINE } from "./data/cloud";
 import { createFirestoreRepository } from "./data/firestore";
 import { createLocalRepository } from "./data/local";
 import type {
@@ -242,6 +243,11 @@ export default function App() {
 
   const repository = useMemo<ShopRepository | null>(() => {
     if (!session) return null;
+    // A real account keeps the shelf in the shop's cloud. The demo stays on
+    // this phone, exactly as it was.
+    if (session.signedIn) {
+      return createCloudRepository(session.uid, () => setNotice(CLOUD_FAIL_LINE));
+    }
     return session.mode === "firestore"
       ? createFirestoreRepository()
       : createLocalRepository();
@@ -1172,6 +1178,7 @@ export default function App() {
                 update={update}
                 uid={session.uid}
                 mode={session.mode}
+                cloud={session.signedIn}
                 store={store}
                 countsThisWeek={savedFigure.counts}
                 personName={personName}
@@ -1264,7 +1271,7 @@ export default function App() {
         </span>
         <span>
           {session.signedIn
-            ? "Data stays on this phone"
+            ? "Saved to the shop's cloud"
             : "Demo: data stays in this browser"}
         </span>
       </footer>

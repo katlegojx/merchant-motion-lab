@@ -176,7 +176,10 @@ function ensureSeeded(uid: string): void {
  * reviewed before a Firebase project does, and so the UI is testable without
  * a network.
  */
-export function createLocalRepository(): ShopRepository {
+export function createLocalRepository(options: { seed?: boolean } = {}): ShopRepository {
+  // The signed-in app loads the shop's own shelf; only the demo seeds one.
+  const seed = options.seed !== false;
+
   function subscribe(run: () => void): () => void {
     const listener: Listener = run;
     listeners.add(listener);
@@ -189,7 +192,7 @@ export function createLocalRepository(): ShopRepository {
     kind: "local",
 
     async listStores(uid) {
-      ensureSeeded(uid);
+      if (seed) ensureSeeded(uid);
       const db = read();
       const owned = db.stores.filter((store) => store.ownerId === uid);
       const shared = db.stores.filter((store) =>
