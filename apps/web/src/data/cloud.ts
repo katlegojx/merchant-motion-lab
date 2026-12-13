@@ -13,6 +13,7 @@ import {
   type ProductRow,
 } from "./cloudProducts";
 import { createLocalRepository } from "./local";
+import { writeEvent, type EventAction } from "./productEvents";
 import type { Product, ShopRepository } from "./types";
 
 /** The one plain line a failed cloud write shows. */
@@ -89,13 +90,38 @@ const ROW_COLUMNS =
  *
  * Every write lands on the phone first and the cloud second. If the cloud says
  * no, the line stays and the app says so; the person's work is never lost, and
- * a cloud row is never deleted — a cleared line gets `status = removed`.
+ * a cloud row is never deleted — a cleared line gets `status = trashed`.
+ * The writes also add one row to the shop's log in `product_events`.
  */
 export function createCloudRepository(
   uid: string,
+  email: string,
   onProblem: () => void,
 ): ShopRepository {
   const local = createLocalRepository({ seed: false });
+
+  /** One row in the shop's log. A failed log row never spoils the shelf write. */
+  async function log(
+    action: EventAction,
+    productId: string,
+    productName: string,
+    fromStatus: string | null,
+    toStatus: string,
+  ): Promise<void> {
+    try {
+      await writeEvent({
+        product_id: productId,
+        product_name: productName,
+        action,
+        from_status: fromStatus,
+        to_status: toStatus,
+        actor_id: uid,
+        actor_email: email,
+      });
+    } catch (caught) {
+      console.warn("[refiner] event write failed", caught);
+    }
+  }
 
   async function fetchRows(): Promise<ProductRow[]> {
     const { data, error } = await getSupabase()
@@ -217,6 +243,7 @@ export function createCloudRepository(
       try {
         await insertRow(product.id, clean, createdBy);
         clearPending(product.id);
+        await log("add", product.id, clean.name, null, CLOUD_STATUS_IN_STOCK);
       } catch (caught) {
         await report(caught, product.id);
       }
@@ -230,6 +257,17 @@ export function createCloudRepository(
         // A line the cloud never got is inserted now instead of failing again.
         if (!touched) await insertRow(product.id, clean, product.createdBy);
         clearPending(product.id);
+
+        // One log row per kind of change, so a count and a new date both show.
+        if (clean.qty !== product.qty) {
+          await log("count", product.id, clean.name, null, CLOUD_STATUS_IN_STOCK);
+        }
+        if (clean.expiry !== product.expiry) {
+          await log("date", product.id, clean.name, null, CLOUD_STATUS_IN_STOCK);
+        }
+        if (clean.sell !== product.sell) {
+          await log("markdown", product.id, clean.name, null, CLOUD_STATUS_IN_STOCK);
+        }
       } catch (caught) {
         await report(caught, product.id);
       }
@@ -243,6 +281,13 @@ export function createCloudRepository(
           .update({ status: CLOUD_STATUS_TRASHED, updated_by: uid })
           .eq("id", product.id);
         if (error) throw new Error(error.message);
+        await log(
+          "clear",
+          product.id,
+          product.name,
+          CLOUD_STATUS_IN_STOCK,
+          CLOUD_STATUS_TRASHED,
+        );
       } catch (caught) {
         console.warn("[refiner] cloud clear failed", caught);
         onProblem();
@@ -258,6 +303,13 @@ export function createCloudRepository(
         });
         if (!touched) await insertRow(product.id, clean, product.createdBy);
         clearPending(product.id);
+        await log(
+          "undo",
+          product.id,
+          clean.name,
+          CLOUD_STATUS_TRASHED,
+          CLOUD_STATUS_IN_STOCK,
+        );
       } catch (caught) {
         await report(caught, product.id);
       }

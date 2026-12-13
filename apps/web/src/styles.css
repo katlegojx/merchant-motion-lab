@@ -2965,6 +2965,21 @@ fieldset.field > legend {
   display: grid;
 }
 
+.shift__log {
+  list-style: none;
+  margin: var(--s-3) 0 0;
+  padding: var(--s-3) 0 0;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: var(--s-2);
+  font-size: 0.95rem;
+  opacity: 0.85;
+}
+
+.shift__log li {
+  display: list-item;
+}
+
 .shift-job {
   display: flex;
   align-items: center;

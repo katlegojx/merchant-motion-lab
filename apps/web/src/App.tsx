@@ -50,6 +50,10 @@ import {
 } from "./content/tips";
 import type { LessonTarget } from "./content/lessons";
 import { createCloudRepository, CLOUD_FAIL_LINE } from "./data/cloud";
+import {
+  watchProductEvents,
+  type ProductEvent,
+} from "./data/productEvents";
 import { createFirestoreRepository } from "./data/firestore";
 import { createLocalRepository } from "./data/local";
 import type {
@@ -192,6 +196,10 @@ export default function App() {
   /** Today's shift ticks, job id to the time it was ticked. */
   const [shiftTicks, setShiftTicks] = useState<ShiftTicks>({});
 
+  /** The shop's own log, newest first. Empty for the demo. */
+  const [events, setEvents] = useState<ProductEvent[]>([]);
+  const [eventsNote, setEventsNote] = useState<string | null>(null);
+
   const [undo, setUndo] = useState<PendingUndo | null>(null);
   const [doneTasks, setDoneTasks] = useState<string[]>([]);
   const [stockPreset, setStockPreset] = useState<{
@@ -246,7 +254,9 @@ export default function App() {
     // A real account keeps the shelf in the shop's cloud. The demo stays on
     // this phone, exactly as it was.
     if (session.signedIn) {
-      return createCloudRepository(session.uid, () => setNotice(CLOUD_FAIL_LINE));
+      return createCloudRepository(session.uid, session.label, () =>
+        setNotice(CLOUD_FAIL_LINE),
+      );
     }
     return session.mode === "firestore"
       ? createFirestoreRepository()
@@ -415,6 +425,25 @@ export default function App() {
     const timer = window.setTimeout(() => setNotice(null), 4000);
     return () => window.clearTimeout(timer);
   }, [notice]);
+
+  /* ------------------------------------------------------ the shop log */
+
+  useEffect(() => {
+    setEvents([]);
+    setEventsNote(null);
+    if (!session?.signedIn || !storeId) return;
+
+    return watchProductEvents(
+      (list) => {
+        setEvents(list);
+        setEventsNote(null);
+      },
+      () =>
+        setEventsNote(
+          "The shop's list could not be read. This phone's list is below.",
+        ),
+    );
+  }, [session, storeId]);
 
   /* --------------------------------------------------- today's ticks */
 
@@ -1053,6 +1082,8 @@ export default function App() {
                     jobs={shiftJobs}
                     ticks={shiftTicks}
                     onTick={tickShift}
+                    events={events}
+                    eventsNote={eventsNote}
                   />
                 }
                 saved={

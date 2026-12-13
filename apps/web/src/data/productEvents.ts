@@ -1,0 +1,103 @@
+import { getSupabase } from "../lib/supabase";
+
+/** The six things the shop's log records. */
+export type EventAction = "add" | "count" | "date" | "markdown" | "clear" | "undo";
+
+/** One row of `public.product_events`. store_id is filled by the table. */
+export type ProductEvent = {
+  id: string;
+  product_id: string;
+  product_name: string;
+  action: EventAction;
+  from_status: string | null;
+  to_status: string | null;
+  actor_id: string;
+  actor_email: string;
+  created_at: string;
+};
+
+/** A new row, before the table gives it an id and a time. */
+export type NewEvent = Omit<ProductEvent, "id" | "created_at">;
+
+const COLUMNS =
+  "id, product_id, product_name, action, from_status, to_status, actor_id, actor_email, created_at";
+
+const listeners = new Set<() => void>();
+
+function notify(): void {
+  for (const listener of listeners) listener();
+}
+
+/** One row in the shop's log. store_id is never sent. */
+export async function writeEvent(event: NewEvent): Promise<void> {
+  const { error } = await getSupabase().from("product_events").insert(event);
+  if (error) throw new Error(error.message);
+  notify();
+}
+
+/**
+ * The shop's latest log rows, newest first. A read every 30 seconds keeps a
+ * second phone in step without a realtime channel.
+ */
+export function watchProductEvents(
+  onData: (events: ProductEvent[]) => void,
+  onError: () => void,
+): () => void {
+  let active = true;
+
+  const load = async () => {
+    try {
+      const { data, error } = await getSupabase()
+        .from("product_events")
+        .select(COLUMNS)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (error) throw new Error(error.message);
+      if (active) onData((data ?? []) as ProductEvent[]);
+    } catch (caught) {
+      console.warn("[refiner] event read failed", caught);
+      if (active) onError();
+    }
+  };
+
+  const listener = () => void load();
+  listeners.add(listener);
+  void load();
+  const timer = window.setInterval(() => void load(), 30_000);
+
+  return () => {
+    active = false;
+    listeners.delete(listener);
+    window.clearInterval(timer);
+  };
+}
+
+const VERB: Record<EventAction, string> = {
+  add: "added",
+  count: "counted",
+  date: "changed the date on",
+  markdown: "marked down",
+  clear: "cleared",
+  undo: "put back",
+};
+
+/** `2026-12-13T14:20:00Z` -> `14:20`, in the phone's own clock. */
+export function clockOf(iso: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "";
+  return `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+}
+
+/** The email before the @, which is the closest thing to a name in the row. */
+export function actorName(email: string): string {
+  const name = (email ?? "").split("@")[0]?.trim() ?? "";
+  return name || "Someone";
+}
+
+/** One plain line: "14:20 Katlego counted Coke 2L". */
+export function eventLine(event: ProductEvent): string {
+  const verb = VERB[event.action] ?? "changed";
+  const time = clockOf(event.created_at);
+  const who = actorName(event.actor_email);
+  return `${time ? `${time} ` : ""}${who} ${verb} ${event.product_name}`;
+}

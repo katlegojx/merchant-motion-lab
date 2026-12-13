@@ -1,3 +1,4 @@
+import { eventLine, type ProductEvent } from "../data/productEvents";
 import {
   shiftProgress,
   type ShiftJob,
@@ -9,6 +10,10 @@ type Props = {
   jobs: readonly ShiftJob[];
   ticks: ShiftTicks;
   onTick: (id: ShiftJobId) => void;
+  /** The shop's own log, newest first. Empty for the demo. */
+  events?: readonly ProductEvent[];
+  /** One plain line when the shop's log could not be read. */
+  eventsNote?: string | null;
 };
 
 /**
@@ -16,7 +21,13 @@ type Props = {
  * with nothing to do shows a quiet tick, and the count says how the shift is
  * going. The list is built from the shop's rows, never from a new service.
  */
-export function ShiftPanel({ jobs, ticks, onTick }: Props) {
+export function ShiftPanel({
+  jobs,
+  ticks,
+  onTick,
+  events = [],
+  eventsNote = null,
+}: Props) {
   const done = shiftProgress(jobs, ticks);
 
   return (
@@ -58,6 +69,16 @@ export function ShiftPanel({ jobs, ticks, onTick }: Props) {
           );
         })}
       </ul>
+
+      {eventsNote ? <p className="note">{eventsNote}</p> : null}
+
+      {events.length > 0 ? (
+        <ol className="shift__log" aria-label="What changed">
+          {events.map((event) => (
+            <li key={event.id}>{eventLine(event)}</li>
+          ))}
+        </ol>
+      ) : null}
     </section>
   );
 }
