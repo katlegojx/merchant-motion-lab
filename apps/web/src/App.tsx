@@ -9,6 +9,7 @@ import {
 } from "@refiner/contract";
 
 import { AuthScreen } from "./components/AuthScreen";
+import { LockScreen } from "./components/LockScreen";
 import { CountSheet } from "./components/CountSheet";
 import { HelperChat } from "./components/HelperChat";
 import { LessonCard } from "./components/LessonCard";
@@ -83,7 +84,14 @@ import { TAB_LABEL, type Tab } from "./lib/tabs";
 import { markTourSeen, tourSeen } from "./lib/tour";
 import { buildWasteRecord } from "./money/waste";
 import type { Planogram } from "./planogram/plan";
-import { endAuth } from "./lib/auth";
+import { checkPassword, endAuth } from "./lib/auth";
+import {
+  DEFAULT_LOCK_MINUTES,
+  isLockDue,
+  loadLockMinutes,
+  saveLockMinutes,
+  type LockMinutes,
+} from "./lib/lock";
 import type { Session } from "./lib/session";
 import {
   APP_NAME,
@@ -157,6 +165,15 @@ const UNDO_MS = 5000;
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
+  /** The phone lock: true means the password screen covers the app. */
+  const [locked, setLocked] = useState(false);
+  const [lockMinutes, setLockMinutes] = useState<LockMinutes>(
+    DEFAULT_LOCK_MINUTES,
+  );
+  /** The last tap, key or scroll by the person, for the quiet spell. */
+  const lastActive = useRef(Date.now());
+  /** One plain line for the sign-in screen, e.g. after too many tries. */
+  const [authNote, setAuthNote] = useState<string | null>(null);
   const [stores, setStores] = useState<Store[] | null>(null);
   const [storeId, setStoreId] = useState<string | null>(null);
   const [store, setStore] = useState<Store | null>(null);
@@ -428,6 +445,45 @@ export default function App() {
     const timer = window.setTimeout(() => setNotice(null), 4000);
     return () => window.clearTimeout(timer);
   }, [notice]);
+
+  /* ------------------------------------------------------- the lock */
+
+  // The chosen wait belongs to the person and this phone.
+  useEffect(() => {
+    setLockMinutes(
+      session?.signedIn ? loadLockMinutes(session.uid) : DEFAULT_LOCK_MINUTES,
+    );
+  }, [session]);
+
+  useEffect(() => {
+    if (!session?.signedIn) {
+      setLocked(false);
+      return;
+    }
+
+    // Every tap, key and scroll pushes the quiet spell out.
+    const touch = () => {
+      lastActive.current = Date.now();
+    };
+    window.addEventListener("pointerdown", touch);
+    window.addEventListener("keydown", touch);
+    window.addEventListener("touchstart", touch);
+    window.addEventListener("wheel", touch, { passive: true });
+
+    const timer = window.setInterval(() => {
+      if (isLockDue(lastActive.current, Date.now(), lockMinutes)) {
+        setLocked(true);
+      }
+    }, 15_000);
+
+    return () => {
+      window.removeEventListener("pointerdown", touch);
+      window.removeEventListener("keydown", touch);
+      window.removeEventListener("touchstart", touch);
+      window.removeEventListener("wheel", touch);
+      window.clearInterval(timer);
+    };
+  }, [session, lockMinutes]);
 
   /* ------------------------------------------------------ the shop log */
 
@@ -866,8 +922,10 @@ export default function App() {
     if (where !== "add") setEditing(null);
   }
 
-  async function endSession() {
+  async function endSession(note: string | null = null) {
     if (session?.signedIn) await endAuth();
+    setLocked(false);
+    setAuthNote(note);
     setSession(null);
     setStores(null);
     setStoreId(null);
@@ -895,15 +953,33 @@ export default function App() {
   if (!session) {
     return (
       <AuthScreen
+        notice={authNote}
         onSession={(next) => {
           setSession(next);
           setTab("today");
+          setAuthNote(null);
           // The shop's profile name stands where the phone's name did.
           if (next.name) {
             setPersonName(savePersonName(next.name));
             setNameStep(false);
           }
         }}
+      />
+    );
+  }
+
+  // The lock covers everything: no shop data and no tabs behind it.
+  if (session.signedIn && locked) {
+    return (
+      <LockScreen
+        email={session.label}
+        check={(password) => checkPassword(session.label, password)}
+        onOpen={() => {
+          lastActive.current = Date.now();
+          setLocked(false);
+        }}
+        onSignOut={() => void endSession()}
+        onTooMany={() => void endSession("Too many tries. Please sign in again.")}
       />
     );
   }
@@ -965,7 +1041,10 @@ export default function App() {
           <span className={session.signedIn ? "tag tag--live" : "tag tag--local"}>
             {session.signedIn ? "Signed in" : "Demo, no sign-in"}
           </span>
-          <button className="btn btn--small btn--ghost" onClick={endSession}>
+          <button
+            className="btn btn--small btn--ghost"
+            onClick={() => void endSession()}
+          >
             Sign out
           </button>
         </div>
@@ -1221,6 +1300,15 @@ export default function App() {
                 onSaveName={(name) => setPersonName(savePersonName(name))}
                 onTour={() => setTourStep(0)}
                 learnOpen={learnOpen}
+                lockMinutes={lockMinutes}
+                canChangeLock={
+                  session.signedIn &&
+                  (session.shopRole === "Owner" || session.shopRole === "Manager")
+                }
+                onLockMinutes={(minutes) => {
+                  setLockMinutes(minutes);
+                  saveLockMinutes(session.uid, minutes);
+                }}
                 onSignOut={endSession}
               />
             ) : null}

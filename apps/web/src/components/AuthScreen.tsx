@@ -9,9 +9,13 @@ import { DEMO_SESSION, type Session } from "../lib/session";
 import { supabaseConfigured } from "../lib/supabase";
 import { APP_NAME } from "../settings/settings";
 
-type Props = { onSession: (session: Session) => void };
+type Props = {
+  onSession: (session: Session) => void;
+  /** One plain line, e.g. after too many tries on the lock screen. */
+  notice?: string | null;
+};
 
-export function AuthScreen({ onSession }: Props) {
+export function AuthScreen({ onSession, notice = null }: Props) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -91,6 +95,8 @@ export function AuthScreen({ onSession }: Props) {
             <p>Stock and use by dates</p>
           </div>
         </div>
+
+        {notice ? <p className="alert alert--error">{notice}</p> : null}
 
         {supabaseConfigured ? (
           <form onSubmit={submit} className="stack">

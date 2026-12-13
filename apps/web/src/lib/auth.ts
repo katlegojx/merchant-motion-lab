@@ -109,6 +109,23 @@ export async function signInWithEmail(
   return sessionFor(data.user.id, data.user.email ?? email.trim());
 }
 
+/** The result of asking for the password of the person already signed in. */
+export type PasswordCheck = "ok" | "wrong" | "failed";
+
+/** Check a password without changing who is signed in. */
+export async function checkPassword(
+  email: string,
+  password: string,
+): Promise<PasswordCheck> {
+  if (!supabaseConfigured) return "failed";
+  const { error } = await getSupabase().auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+  if (!error) return "ok";
+  return /invalid login|invalid_grant/i.test(error.message) ? "wrong" : "failed";
+}
+
 /** Pick up the session left on this phone after a reload. */
 export async function resumeSession(): Promise<StartResult | null> {
   if (!supabaseConfigured) return null;

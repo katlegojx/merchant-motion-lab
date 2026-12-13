@@ -486,6 +486,28 @@ div.alert--error {
   gap: var(--s-5);
 }
 
+/* ---------- the phone lock ---------- */
+.lock {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: var(--s-4);
+  background: var(--bg);
+}
+
+.lock .auth__card {
+  width: 100%;
+  max-width: 26rem;
+}
+
+.lock__ask {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: var(--s-4) 0 var(--s-3);
+}
+
 .auth__card .brand h1 {
   font-size: var(--fs-h);
 }

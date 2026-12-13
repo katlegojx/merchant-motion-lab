@@ -4,6 +4,7 @@ import { LATEST_SCHEMA_VERSION } from "@refiner/contract";
 import { LESSONS } from "../content/lessons";
 import type { Store } from "../data/types";
 import { applyBackup, readBackup, saveBackup } from "../lib/backup";
+import { LOCK_CHOICES, lockLine, type LockMinutes } from "../lib/lock";
 import { changePassword, passwordMessage } from "../lib/password";
 import {
   APP_NAME,
@@ -42,6 +43,11 @@ type Props = {
   onTour: () => void;
   /** True when "Open a lesson" asked for the list to be shown. */
   learnOpen: boolean;
+  /** The quiet spell before the phone asks for the password again. */
+  lockMinutes: LockMinutes;
+  /** Owner and Manager may pick the wait; Staff may only read it. */
+  canChangeLock: boolean;
+  onLockMinutes: (minutes: LockMinutes) => void;
   onSignOut: () => Promise<void>;
 };
 
@@ -175,6 +181,9 @@ export function SettingsPanel({
   onSaveName,
   onTour,
   learnOpen,
+  lockMinutes,
+  canChangeLock,
+  onLockMinutes,
   onSignOut,
 }: Props) {
   const [current, setCurrent] = useState("");
@@ -683,6 +692,26 @@ export function SettingsPanel({
           <p className="savedline">
             This shop: <b>{cloud ? "in the cloud" : "on this phone"}</b>
           </p>
+
+          <div className="row">
+            <div className="row__label">
+              <b>Password lock</b>
+              <small>{lockLine(lockMinutes)}</small>
+            </div>
+            {canChangeLock ? (
+              <div className="choices">
+                {LOCK_CHOICES.map((minutes) => (
+                  <Choice
+                    key={minutes}
+                    value={String(minutes)}
+                    current={String(lockMinutes)}
+                    label={`${String(minutes)} min`}
+                    onPick={() => onLockMinutes(minutes)}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </div>
         </header>
 
         {mode === "firestore" ? (
