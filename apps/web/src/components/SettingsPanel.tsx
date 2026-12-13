@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { LATEST_SCHEMA_VERSION } from "@refiner/contract";
 
 import { LESSONS } from "../content/lessons";
-import type { Product, Store } from "../data/types";
+import type { Store } from "../data/types";
+import { applyBackup, readBackup, saveBackup } from "../lib/backup";
 import { changePassword, passwordMessage } from "../lib/password";
 import {
   APP_NAME,
@@ -28,7 +29,6 @@ type Props = {
   uid: string;
   mode: "firestore" | "local";
   store: Store | null;
-  products: Product[];
   /** Saves recorded by the quick count this week, from this device. */
   countsThisWeek: number;
   /** The person's saved name, or "" when it was skipped. */
@@ -166,7 +166,6 @@ export function SettingsPanel({
   uid,
   mode,
   store,
-  products,
   countsThisWeek,
   personName,
   login,
@@ -183,6 +182,8 @@ export function SettingsPanel({
   const [draftName, setDraftName] = useState("");
   const [passwordOk, setPasswordOk] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  /** The one line under the backup buttons: what happened, or what to do. */
+  const [backupLine, setBackupLine] = useState<string | null>(null);
 
   const appearance = settings.appearance;
   const notifications = settings.notifications;
@@ -225,29 +226,37 @@ export function SettingsPanel({
     }
   }
 
-  function exportData() {
-    const payload = {
-      app: APP_NAME,
-      exportedAt: new Date().toISOString(),
-      schemaVersion: LATEST_SCHEMA_VERSION,
-      store: store ? { id: store.id, name: store.name, currency: store.currency } : null,
-      settings,
-      products,
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    const slug =
-      (shop.name || store?.name || "merchant")
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "") || "merchant";
-    anchor.download = `${slug}-export-${new Date().toISOString().slice(0, 10)}.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+  const backupFile = useRef<HTMLInputElement>(null);
+
+  function saveBackupFile() {
+    setBackupLine(null);
+    try {
+      saveBackup(shop.name.trim() || store?.name || "shop", new Date());
+      setBackupLine("Backup saved. Keep the file somewhere safe.");
+    } catch {
+      setBackupLine("The backup could not be saved. Try again.");
+    }
+  }
+
+  async function loadBackupFile(file: File) {
+    setBackupLine(null);
+    const yes = window.confirm(
+      "Load this backup? The shop data on this phone will be replaced.",
+    );
+    if (!yes) return;
+
+    try {
+      const backup = readBackup(await file.text());
+      applyBackup(backup);
+      setBackupLine("Backup loaded. The app will start again so the shop shows.");
+      window.setTimeout(() => window.location.reload(), 1200);
+    } catch (caught) {
+      setBackupLine(
+        caught instanceof Error
+          ? caught.message
+          : "This file could not be read. Pick another backup file.",
+      );
+    }
   }
 
   return (
@@ -840,15 +849,6 @@ export function SettingsPanel({
             </label>
           </div>
 
-          <div className="row">
-            <div className="row__label">
-              <b>Export data</b>
-              <small>Download every line and these settings as one file.</small>
-            </div>
-            <button className="btn btn--ghost" type="button" onClick={exportData}>
-              Export data
-            </button>
-          </div>
 
           <div className="help">
             <b>Help</b>
@@ -877,6 +877,61 @@ export function SettingsPanel({
           </div>
         </div>
       </section>
+
+      {/* ---------------------------------------------------------- backup */}
+      {mode === "local" ? (
+        <section className="card group">
+          <header className="group__head">
+            <h2>Backup</h2>
+            <p className="note">
+              The shop data is saved on this phone. Keep a copy in case the
+              phone is lost or cleaned.
+            </p>
+          </header>
+
+          <div className="row">
+            <div className="row__label">
+              <b>Save a copy</b>
+              <small>One file with the stock, the counts, the plan and the settings.</small>
+            </div>
+            <button className="btn btn--ghost" type="button" onClick={saveBackupFile}>
+              Save backup
+            </button>
+          </div>
+
+          <div className="row">
+            <div className="row__label">
+              <b>Load a copy</b>
+              <small>Put a saved file back on this phone. It asks first.</small>
+            </div>
+            <button
+              className="btn btn--ghost"
+              type="button"
+              onClick={() => backupFile.current?.click()}
+            >
+              Load backup
+            </button>
+            <input
+              ref={backupFile}
+              type="file"
+              accept=".json,application/json"
+              style={{ display: "none" }}
+              aria-label="Backup file"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void loadBackupFile(file);
+              }}
+            />
+          </div>
+
+          {backupLine ? (
+            <p className="note" role="status">
+              {backupLine}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       {/* ------------------------------------------------------------ tour */}
       <section className="card group">

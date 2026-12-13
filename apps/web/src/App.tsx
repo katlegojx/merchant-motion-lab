@@ -1175,7 +1175,6 @@ export default function App() {
                 uid={session.uid}
                 mode={session.mode}
                 store={store}
-                products={products}
                 countsThisWeek={savedFigure.counts}
                 personName={personName}
                 login={session.label}
