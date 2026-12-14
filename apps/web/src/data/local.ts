@@ -298,10 +298,12 @@ export function createLocalRepository(options: { seed?: boolean } = {}): ShopRep
     },
 
     async updateProduct(storeId, product, input) {
+      // Upcast legacy v4 product to v5 before writing
+      const upcastedProduct = upcastProduct(product);
       const db = read();
       db.products[storeId] = (db.products[storeId] ?? []).map((entry) =>
-        entry.id === product.id
-          ? { ...updateStoreProduct(product, input, { now: nowIso() }), id: entry.id }
+        entry.id === upcastedProduct.id
+          ? { ...updateStoreProduct(upcastedProduct, input, { now: nowIso() }), id: entry.id }
           : entry,
       );
       write(db);

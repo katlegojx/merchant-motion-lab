@@ -17,9 +17,11 @@ type Props = {
 };
 
 /**
- * "This shift": three jobs at the top of Today. A tick is a big target, a job
- * with nothing to do shows a quiet tick, and the count says how the shift is
- * going. The list is built from the shop's rows, never from a new service.
+ * "This shift": one progress line, with a tick for each job.
+ *
+ * The line sits above the shelf spine, so the day's work and the day's dates
+ * are read together. Every job comes from the shop's own rows, never from a new
+ * service, and a job with nothing to do shows as done.
  */
 export function ShiftPanel({
   jobs,
@@ -31,25 +33,19 @@ export function ShiftPanel({
   const done = shiftProgress(jobs, ticks);
 
   return (
-    <section className="card shift" aria-label="This shift">
-      <header className="card__head">
-        <h2>This shift</h2>
-        <span className="muted small">
-          {done} of {jobs.length} done
-        </span>
-      </header>
+    <section className="card shift-line" aria-label="This shift">
+      <span className="shift-line__name">This shift</span>
 
-      <ul className="shift__jobs">
+      <ul className="shift-line__jobs">
         {jobs.map((job) => {
           const ticked = Boolean(ticks[job.id]);
           const isDone = job.autoDone || ticked;
-          const classes = ["shift-job"];
+          const classes = ["shift-chip"];
           if (isDone) classes.push("is-done");
-          if (job.autoDone) classes.push("is-auto");
 
           return (
-            <li key={job.id} className={classes.join(" ")}>
-              <label className="shift-job__tick">
+            <li key={job.id}>
+              <label className={classes.join(" ")} title={job.detail}>
                 <input
                   type="checkbox"
                   checked={isDone}
@@ -57,27 +53,31 @@ export function ShiftPanel({
                   onChange={() => onTick(job.id)}
                   aria-label={`Done: ${job.title}`}
                 />
-                <span className="shift-job__box" aria-hidden="true">
+                <span className="shift-chip__box" aria-hidden="true">
                   ✓
                 </span>
+                <span className="shift-chip__name">{job.title}</span>
               </label>
-              <div className="shift-job__body">
-                <strong>{job.title}</strong>
-                <small>{job.detail}</small>
-              </div>
             </li>
           );
         })}
       </ul>
 
-      {eventsNote ? <p className="note">{eventsNote}</p> : null}
+      <span className="shift-line__count">
+        {done} of {jobs.length} done
+      </span>
+
+      {eventsNote ? <p className="note shift-line__note">{eventsNote}</p> : null}
 
       {events.length > 0 ? (
-        <ol className="shift__log" aria-label="What changed">
-          {events.map((event) => (
-            <li key={event.id}>{eventLine(event)}</li>
-          ))}
-        </ol>
+        <details className="shift-line__log">
+          <summary>What changed</summary>
+          <ol aria-label="What changed">
+            {events.map((event) => (
+              <li key={event.id}>{eventLine(event)}</li>
+            ))}
+          </ol>
+        </details>
       ) : null}
     </section>
   );

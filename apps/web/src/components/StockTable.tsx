@@ -1,17 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  isInAttentionWindow,
-  isLowStock,
-  shelfPolicy,
-} from "@refiner/contract";
+import { isInAttentionWindow, isLowStock, shelfPolicy } from "@refiner/contract";
 
-import { hasNoPrice } from "../data/cloudProducts";
 import type { MarkdownRecord, Product } from "../data/types";
 import { isDateMissing } from "../lib/dates";
-import { formatMoney, shortDate } from "../lib/format";
-import { usageFor, usageLine, type Usage } from "../lib/order";
+import { usageFor } from "../lib/order";
 import { dateRule } from "../lib/rules";
 import type { CountSave } from "../lib/saves";
+import { ProductRow } from "./ProductRow";
 
 type Props = {
   products: Product[];
@@ -36,21 +31,6 @@ type Props = {
 
 type Filter = "all" | "expired" | "urgent" | "soon" | "low" | "nodate";
 type Sort = "expiry" | "qty" | "name";
-
-/**
- * A line may carry a small photo. It is optional data on the product, so it is
- * read defensively and simply not drawn when it is absent.
- */
-function photoOf(product: Product): string | null {
-  const value = (product as Product & { photo?: unknown }).photo;
-  return typeof value === "string" && value.length > 0 ? value : null;
-}
-
-/** The one-line order hint under a short row. No line until 3 counts exist. */
-function UsageHint({ usage }: { usage: Usage }) {
-  if (!usage.enough) return null;
-  return <small className="use-line use-line--row">{usageLine(usage)}</small>;
-}
 
 export function StockTable({
   products,
@@ -196,142 +176,31 @@ export function StockTable({
                 </tr>
               </thead>
               <tbody>
-                {visible.map((product) => {
-                  const badge = dateRule(product.expiry, now);
-                  const photo = photoOf(product);
-                  const markdown = markdowns.find(
-                    (entry) => entry.productId === product.id,
-                  );                  return (
-                    <tr
-                      key={product.id}
-                      className={canEdit ? "row-tap" : undefined}
-                      onClick={canEdit ? () => onCount(product) : undefined}
-                    >
-                      <td>
-                        {photo ? (
-                          <img className="row-photo" src={photo} alt="" />
-                        ) : null}
-                        {canEdit ? (
-                          <button
-                            type="button"
-                            className="row-open"
-                            onClick={() => onCount(product)}
-                          >
-                            {product.name}
-                          </button>
-                        ) : (
-                          <strong>{product.name}</strong>
-                        )}
-                        <small>
-                          {[product.barcode, product.size]
-                            .filter(Boolean)
-                            .join(" · ")}
-                          {markdown ? (
-                            <>
-                              {" · "}
-                              <span className="price-now">
-                                {formatMoney(markdown.newSell, currency)}
-                              </span>{" "}
-                              <s className="price-was">
-                                {formatMoney(markdown.oldSell, currency)}
-                              </s>
-                            </>
-                          ) : hasNoPrice(product) ? null : (
-                            <>{" · "}{formatMoney(product.sell, currency)}</>
-                          )}
-                        </small>
-                        {product.note ? (
-                          <em className="note-line">{product.note}</em>
-                        ) : null}
-                        {isLowStock(product.qty) ? (
-                          <UsageHint
-                            usage={usageFor(saves, product.id, now)}
-                          />
-                        ) : null}
-                      </td>
-                      <td data-label="Units">
-                        <span
-                          className={
-                            isLowStock(product.qty) ? "qty qty--low" : "qty"
-                          }
-                        >
-                          {product.qty}
-                        </span>
-                      </td>
-                      <td data-label="Use by date">
-                        <span className="nowrap">
-                          {product.expiry ? shortDate(product.expiry) : "—"}
-                        </span>
-                      </td>
-                      <td data-label="Date">
-                        <span className="nowrap">
-                          <span className={`dot dot--${badge.tone}`} />{" "}
-                          <span className={`pill pill--${badge.tone}`}>
-                            {badge.label}
-                          </span>{" "}
-                          {isDateMissing(product.expiry) ? (
-                            <button
-                              type="button"
-                              className="link"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                onCount(product);
-                              }}
-                            >
-                              Check
-                            </button>
-                          ) : null}
-                        </span>
-                      </td>
-                      {canEdit || canDelete ? (
-                        <td onClick={(event) => event.stopPropagation()}>
-                          <div className="row-actions">
-                            {canEdit ? (
-                              <button
-                                type="button"
-                                className="icon-btn"
-                                onClick={() => onPull(product)}
-                                aria-label={`Pull ${product.name}`}
-                              >
-                                Pull
-                              </button>
-                            ) : null}
-                            {canEdit ? (
-                              <button
-                                type="button"
-                                className="icon-btn"
-                                onClick={() => onMarkdown(product)}
-                                aria-label={`Mark down ${product.name}`}
-                              >
-                                Mark down
-                              </button>
-                            ) : null}
-                            {canEdit ? (
-                              <button
-                                type="button"
-                                className="icon-btn"
-                                onClick={() => onEdit(product)}
-                                aria-label={`Edit ${product.name}`}
-                              >
-                                Edit
-                              </button>
-                            ) : null}
-                            {canDelete ? (
-                              <button
-                                type="button"
-                                className="icon-btn icon-btn--danger"
-                                onClick={() => onDelete(product)}
-                                aria-label={`Delete ${product.name}`}
-                              >
-                                Delete
-                              </button>
-                            ) : null}
-                          </div>
-                        </td>
-                      ) : null}
-                    </tr>
-                  );
-                })}
+                {visible.map((product) => (
+                  <ProductRow
+                    key={product.id}
+                    product={product}
+                    now={now}
+                    currency={currency}
+                    canEdit={canEdit}
+                    canDelete={canDelete}
+                    markdown={
+                      markdowns.find(
+                        (entry) => entry.productId === product.id,
+                      ) ?? null
+                    }
+                    usage={
+                      isLowStock(product.qty)
+                        ? usageFor(saves, product.id, now)
+                        : null
+                    }
+                    onEdit={onEdit}
+                    onDelete={onDelete}
+                    onPull={onPull}
+                    onMarkdown={onMarkdown}
+                    onCount={onCount}
+                  />
+                ))}
               </tbody>
             </table>
           </div>

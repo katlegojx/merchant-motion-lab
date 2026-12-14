@@ -109,7 +109,6 @@ import {
   buildTodayTasks,
   loadDone,
   saveDone,
-  tasksToShow,
   todayKey,
   type TodayTask,
 } from "./today/tasks";
@@ -1069,7 +1068,6 @@ export default function App() {
 
   const noStoresYet = stores !== null && stores.length === 0;
   const tasks = buildTodayTasks(products, now);
-  const shownTasks = tasksToShow(tasks, doneTasks);
 
   return (
     <div
@@ -1230,10 +1228,13 @@ export default function App() {
               <TodayPanel
                 products={products}
                 now={now}
-                tasks={shownTasks}
+                tasks={tasks}
                 doneIds={doneTasks}
                 showStrip={settings.appearance.freshnessStrip}
                 canEdit={can(role, "writeStock")}
+                currency={currency}
+                markdowns={markdowns}
+                onCount={(product) => setSheet({ kind: "count", product })}
                 shift={
                   <ShiftPanel
                     jobs={shiftJobs}

@@ -7,7 +7,8 @@ import {
   PRODUCT_SCHEMA_VERSION,
 } from "./current.js";
 import { productV3Schema } from "./schema/product-v3.js";
-import { productV4Schema, PRODUCT_FIELDS } from "./schema/product-v4.js";
+import { productV4Schema } from "./schema/product-v4.js";
+import { productV5Schema, PRODUCT_FIELDS } from "./schema/product-v5.js";
 import {
   ContractError,
   MissingSchemaVersionError,
@@ -22,7 +23,26 @@ function v3Fixture(): Record<string, unknown> {
   return JSON.parse(readFileSync(FIXTURE, "utf8")) as Record<string, unknown>;
 }
 
-function stored(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+function storedV5(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    schemaVersion: 5,
+    createdBy: "user_2abc",
+    createdAt: "2026-12-01T06:00:00.000Z",
+    updatedAt: "2026-12-01T06:00:00.000Z",
+    barcode: "5449000000996",
+    name: "Coca-Cola 2L",
+    size: "2L",
+    qty: 12,
+    buy: 18.5,
+    sell: 24.99,
+    expiry: "2026-12-20",
+    note: "",
+    category: "Drinks",
+    ...overrides,
+  };
+}
+
+function storedV4(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     schemaVersion: 4,
     createdBy: "user_2abc",
@@ -42,29 +62,29 @@ function stored(overrides: Record<string, unknown> = {}): Record<string, unknown
 
 describe("product v4 schema", () => {
   it("accepts a well-formed product", () => {
-    const parsed = productV4Schema.safeParse(stored());
+    const parsed = productV4Schema.safeParse(storedV4());
     expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
   });
 
   it("rejects an empty name", () => {
-    expect(productV4Schema.safeParse(stored({ name: "" })).success).toBe(false);
+    expect(productV4Schema.safeParse(storedV4({ name: "" })).success).toBe(false);
   });
 
   it("rejects a negative or fractional quantity", () => {
-    expect(productV4Schema.safeParse(stored({ qty: -1 })).success).toBe(false);
-    expect(productV4Schema.safeParse(stored({ qty: 1.5 })).success).toBe(false);
+    expect(productV4Schema.safeParse(storedV4({ qty: -1 })).success).toBe(false);
+    expect(productV4Schema.safeParse(storedV4({ qty: 1.5 })).success).toBe(false);
   });
 
   it("rejects an impossible calendar date", () => {
-    expect(productV4Schema.safeParse(stored({ expiry: "2026-13-01" })).success).toBe(false);
-    expect(productV4Schema.safeParse(stored({ expiry: "2026-02-30" })).success).toBe(false);
-    expect(productV4Schema.safeParse(stored({ expiry: "20-12-01" })).success).toBe(false);
+    expect(productV4Schema.safeParse(storedV4({ expiry: "2026-13-01" })).success).toBe(false);
+    expect(productV4Schema.safeParse(storedV4({ expiry: "2026-02-30" })).success).toBe(false);
+    expect(productV4Schema.safeParse(storedV4({ expiry: "20-12-01" })).success).toBe(false);
   });
 
   it("bounds every string so one document cannot bloat a collection", () => {
-    expect(productV4Schema.safeParse(stored({ name: "x".repeat(121) })).success).toBe(false);
-    expect(productV4Schema.safeParse(stored({ note: "x".repeat(501) })).success).toBe(false);
-    expect(productV4Schema.safeParse(stored({ barcode: "1".repeat(65) })).success).toBe(false);
+    expect(productV4Schema.safeParse(storedV4({ name: "x".repeat(121) })).success).toBe(false);
+    expect(productV4Schema.safeParse(storedV4({ note: "x".repeat(501) })).success).toBe(false);
+    expect(productV4Schema.safeParse(storedV4({ barcode: "1".repeat(65) })).success).toBe(false);
   });
 
   it("no longer carries ownerId", () => {
@@ -73,7 +93,7 @@ describe("product v4 schema", () => {
   });
 
   it("keeps unknown keys rather than dropping them", () => {
-    const parsed = productV4Schema.parse(stored({ importedFrom: "spreadsheet" }));
+    const parsed = productV4Schema.parse(storedV4({ importedFrom: "spreadsheet" }));
     expect((parsed as Record<string, unknown>)["importedFrom"]).toBe("spreadsheet");
   });
 });
@@ -130,23 +150,23 @@ describe("product v3 -> v4", () => {
 
 describe("upcastProduct version handling", () => {
   it("accepts the current generation", () => {
-    expect(upcastProduct(stored()).schemaVersion).toBe(PRODUCT_SCHEMA_VERSION);
+    expect(upcastProduct(storedV5()).schemaVersion).toBe(PRODUCT_SCHEMA_VERSION);
   });
 
   it("refuses a generation newer than this build", () => {
     expect(() =>
-      upcastProduct(stored({ schemaVersion: PRODUCT_SCHEMA_VERSION + 1 })),
+      upcastProduct(storedV5({ schemaVersion: PRODUCT_SCHEMA_VERSION + 1 })),
     ).toThrow(UnknownProductGenerationError);
   });
 
   it("refuses a generation below the product floor", () => {
     expect(() =>
-      upcastProduct(stored({ schemaVersion: MIN_SUPPORTED_PRODUCT_SCHEMA_VERSION - 1 })),
+      upcastProduct(storedV5({ schemaVersion: MIN_SUPPORTED_PRODUCT_SCHEMA_VERSION - 1 })),
     ).toThrow(UnknownProductGenerationError);
   });
 
   it("refuses an unversioned product", () => {
-    const { schemaVersion: _dropped, ...unversioned } = stored();
+    const { schemaVersion: _dropped, ...unversioned } = storedV5();
     expect(() => upcastProduct(unversioned)).toThrow(MissingSchemaVersionError);
   });
 

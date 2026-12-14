@@ -206,9 +206,11 @@ export function createFirestoreRepository(): ShopRepository {
     },
 
     async updateProduct(storeId, product, input: ProductInput) {
+      // Upcast legacy v4 product to v5 before writing
+      const upcastedProduct = upcastProduct(product);
       await updateDoc(
         doc(productsRef(storeId), product.id),
-        updateStoreProduct(product, input, { now: nowIso() }),
+        updateStoreProduct(upcastedProduct, input, { now: nowIso() }),
       );
     },
 
