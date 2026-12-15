@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { buildReport } from "@refiner/contract";
+import { watchProductEvents, shownName, clockOf, VERB, SHOWS_AMOUNT } from "../data/productEvents";
 
 import type { MarkdownRecord, Product, WasteRecord } from "../data/types";
 import { downloadCsv } from "../lib/csv";
@@ -50,6 +51,36 @@ export function ReportPanel({
     }
     window.setTimeout(() => setCopied(null), 4000);
   }
+
+  // Watch product events for the change log (last 30 days)
+  const changeLog = useMemo(() => {
+    let events: string[] = [];
+    const unsubscribe = watchProductEvents((eventList) => {
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      const recent = eventList.filter((e) => new Date(e.created_at) >= thirtyDaysAgo);
+      recent.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      for (const event of recent) {
+        const time = clockOf(event.created_at);
+        const who = shownName(event);
+        const verb = VERB[event.action] ?? "changed";
+        const amount =
+          SHOWS_AMOUNT.includes(event.action) &&
+          typeof event.amount === "number" &&
+          Number.isFinite(event.amount)
+            ? `${String(event.amount)} × `
+            : "";
+        const fromTo = event.from_status && event.to_status
+          ? `from ${event.from_status} to ${event.to_status}`
+          : "";
+        const line = `${time}${who} ${verb} ${amount}${event.product_name} (${fromTo})`;
+        events.push(line);
+      }
+    });
+    // Initial load
+    unsubscribe();
+    return events;
+  }, [products, now, storeName, currency]);
 
   if (orderOpen) {
     return (
@@ -115,6 +146,22 @@ export function ReportPanel({
           </button>
         </div>
         {copied ? <p className="alert alert--ok">{copied}</p> : null}
+      </section>
+
+      <section className="card">
+        <header className="card__head">
+          <h2>Change log</h2>
+          <span className="muted small">
+            Last 30 days, newest first
+          </span>
+        </header>
+        {changeLog.length === 0 ? (
+          <p className="alert alert--soft">
+            No changes in the last 30 days.
+          </p>
+        ) : (
+          <pre className="report">{changeLog.join("\n")}</pre>
+        )}
       </section>
 
       <WastePanel records={waste} now={now} currency={currency} />

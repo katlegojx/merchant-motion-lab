@@ -14,7 +14,7 @@ import {
 } from "./cloudProducts";
 import { createLocalRepository } from "./local";
 import { writeEvent, type EventAction } from "./productEvents";
-import type { Product, ShopRepository } from "./types";
+import type { Product, ShopRepository, Member } from "./types";
 
 /** The one plain line a failed cloud write shows. */
 export const CLOUD_FAIL_LINE =
@@ -325,6 +325,16 @@ export function createCloudRepository(
             clean.qty,
           );
         }
+        if (clean.price !== product.price) {
+          await log(
+            "price",
+            product.id,
+            clean.name,
+            product.price ? String(product.price) : null,
+            CLOUD_STATUS_IN_STOCK,
+            clean.price,
+          );
+        }
         if (clean.sell !== product.sell) {
           await log(
             "markdown",
@@ -404,6 +414,67 @@ export function createCloudRepository(
       // Return unsubscribe function to stop listening
       return () => {
         offFirestore.catch(() => {});
+        offLocal.unsubscribe();
+      };
+    },
+
+    async savePlanogram(storeId: string, plan: any) {
+      try {
+        await savePlanogramToSupabase(storeId, plan);
+      } catch (caught: any) {
+        onProblem(problemLine(caught));
+      }
+    },
+
+    async addMember(storeId: string, uid: string, role: MemberRole, addedBy: string) {
+      const { error } = await getSupabase()
+        .from("store_members")
+        .insert({ store_id: storeId, user_id: uid, role, created_at: new Date().toISOString() });
+      if (error) throw error;
+    },
+
+    async setMemberRole(storeId: string, memberUid: string, role: MemberRole) {
+      const { error } = await getSupabase()
+        .from("store_members")
+        .update({ role }).eq("user_id", memberUid).eq("store_id", storeId);
+      if (error) throw error;
+    },
+
+    async removeMember(storeId: string, memberUid: string) {
+      const { error } = await getSupabase()
+        .from("store_members")
+        .delete().eq("user_id", memberUid).eq("store_id", storeId);
+      if (error) throw error;
+    },
+
+    watchMembers(storeId: string, onData: (members: Member[]) => void, onError: (err: Error) => void) {
+      let latestMembers: Member[] = [];
+      const offSupa = getSupabase()
+        .from("store_members")
+        .select("user_id, role")
+        .eq("store_id", storeId)
+        .on((payload) => {
+          const members = payload.data?.map((m: any) => ({
+            id: m.user_id,
+            uid: m.user_id,
+            role: m.role,
+            addedBy: "",
+          })) || [];
+          latestMembers = members;
+          onData(members.sort((a, b) => a.role.localeCompare(b.role)));
+        })
+        .subscribe();
+      const offLocal = local.watchMembers(storeId, (list) => {
+        if (latestMembers.length > 0) onData(latestMembers.sort((a, b) => a.role.localeCompare(b.role)));
+        else onData(list);
+      }, onError);
+      // When Supabase recovers, switch back after 5 seconds
+      setTimeout(() => {
+        offLocal.unsubscribe();
+      }, 5000);
+      // Return unsubscribe function to stop listening
+      return () => {
+        offSupa.unsubscribe();
         offLocal.unsubscribe();
       };
     },
