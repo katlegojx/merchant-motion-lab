@@ -51,7 +51,7 @@ export function buildTodayTasks(
         id: `today:${product.id}`,
         kind: "today",
         title: product.name,
-        detail: `Expires today · ${String(product.qty)} in stock`,
+        detail: `Expires ${days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${String(days)} days`} · ${String(product.qty)} in stock`,
         action: "Pull",
         tone: "danger",
         productId: product.id,
@@ -95,7 +95,10 @@ export function tasksToShow(
 /* ------------------------------------------------------- done for today */
 
 export function todayKey(now: Date): string {
-  return now.toISOString().slice(0, 10);
+  const year = String(now.getFullYear()).padStart(4, "0");
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const dayN = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${dayN}`;
 }
 
 function tickKey(uid: string, now: Date): string {

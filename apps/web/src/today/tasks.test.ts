@@ -8,6 +8,7 @@ import {
   loadDone,
   saveDone,
   tasksToShow,
+  todayKey,
 } from "./tasks";
 
 const NOW = new Date("2026-12-09T10:00:00.000Z");
@@ -66,6 +67,12 @@ describe("buildTodayTasks", () => {
     expect(tasks[3]?.action).toBe("Add stock");
   });
 
+  it("uses the correct words for 0, 1 and 2 days left", () => {
+    expect(buildTodayTasks([product({ id: "a", expiry: day(0), qty: 3 })], NOW)[0]?.detail).toBe("Expires today · 3 in stock");
+    expect(buildTodayTasks([product({ id: "b", expiry: day(1), qty: 4 })], NOW)[0]?.detail).toBe("Expires tomorrow · 4 in stock");
+    expect(buildTodayTasks([product({ id: "c", expiry: day(2), qty: 5 })], NOW)[0]?.detail).toBe("Expires in 2 days · 5 in stock");
+  });
+
   it("says nothing about a line that is far from its date and not low", () => {
     const tasks = buildTodayTasks([product({ qty: 40, expiry: day(90) })], NOW);
     expect(tasks).toHaveLength(0);
@@ -93,6 +100,13 @@ describe("buildTodayTasks", () => {
 });
 
 describe("the tick list for the day", () => {
+  it("builds the day key from local date parts", () => {
+    const early = new Date(2026, 11, 9, 0, 30);
+    expect(todayKey(early)).toBe("2026-12-09");
+    const morning = new Date(2026, 0, 5, 9, 0);
+    expect(todayKey(morning)).toBe("2026-01-05");
+  });
+
   it("remembers what was ticked and forgets it the next day", () => {
     const store = new Map<string, string>();
     vi.stubGlobal("window", {
