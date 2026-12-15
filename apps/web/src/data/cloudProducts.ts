@@ -28,6 +28,8 @@ export type ProductRow = {
 export const CLOUD_STATUS_TRASHED = "trashed";
 /** The status a line has while it is on the shelf. Undo puts it back here. */
 export const CLOUD_STATUS_IN_STOCK = "in-stock";
+/** The status a line has when it is past its expiry date. */
+export const CLOUD_STATUS_EXPIRED = "expired";
 
 /** True when the shop's row came with no price, so no price may be shown. */
 export function hasNoPrice(product: Product): boolean {
@@ -53,6 +55,7 @@ export function rowFields(input: ProductInput) {
 /** A cloud row as a shelf line, or null when the line is cleared. */
 export function rowToProduct(row: ProductRow): Product | null {
   if (row.status === CLOUD_STATUS_TRASHED) return null;
+  if (row.status === CLOUD_STATUS_EXPIRED) return null;
   if (!row.name || !row.name.trim()) return null;
 
   // An empty price column is not a price of nought: the line keeps no number,
