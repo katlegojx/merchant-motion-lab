@@ -57,11 +57,12 @@ describe("buildTodayTasks", () => {
     expect(tasks.map((task) => task.kind)).toEqual([
       "expired",
       "today",
-      "tomorrow",
+      "today",
       "low",
     ]);
     expect(tasks[0]?.action).toBe("Pull");
-    expect(tasks[2]?.action).toBe("Mark down");
+    expect(tasks[1]?.action).toBe("Pull");
+    expect(tasks[2]?.action).toBe("Pull");
     expect(tasks[3]?.action).toBe("Add stock");
   });
 

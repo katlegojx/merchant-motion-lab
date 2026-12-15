@@ -69,7 +69,7 @@ describe("buildSpine", () => {
     const days = buildSpine([], NOW);
     expect(days[0]?.tone).toBe("danger");
     expect(days[1]?.tone).toBe("danger");
-    expect(days[3]?.tone).toBe("warn");
+    expect(days[3]?.tone).toBe("ok");
     expect(days[13]?.tone).toBe("ok");
   });
 

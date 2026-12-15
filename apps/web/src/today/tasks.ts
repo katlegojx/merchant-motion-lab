@@ -56,16 +56,6 @@ export function buildTodayTasks(
         tone: "danger",
         productId: product.id,
       });
-    } else if (rule.state === "tomorrow") {
-      tasks.push({
-        id: `tomorrow:${product.id}`,
-        kind: "tomorrow",
-        title: product.name,
-        detail: `Expires tomorrow · ${String(product.qty)} in stock`,
-        action: "Mark down",
-        tone: "warn",
-        productId: product.id,
-      });
     }
   }
 

@@ -68,15 +68,15 @@ describe("the date rule", () => {
       label: "Check today",
     });
     expect(dateRule("2026-12-12", NOW)).toMatchObject({
-      state: "tomorrow",
+      state: "today",
       days: 1,
-      label: "TOMORROW",
+      label: "Check today",
     });
     expect(dateRule("2026-12-14", NOW)).toMatchObject({
-      state: "soon",
+      state: "later",
       days: 3,
-      tone: "warn",
-      label: "3D LEFT",
+      tone: "ok",
+      label: "3D",
     });
     expect(dateRule("2027-01-10", NOW)).toMatchObject({
       state: "later",

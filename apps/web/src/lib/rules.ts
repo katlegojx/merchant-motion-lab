@@ -48,19 +48,8 @@ export function dateRule(expiry: string, now: Date): DateRule {
   if (days < 0) {
     return { state: "expired", days, tone: "danger", label: "Expired" };
   }
-  if (days === 0) {
+  if (days <= 2) {
     return { state: "today", days, tone: "danger", label: "Check today" };
-  }
-  if (days === 1) {
-    return { state: "tomorrow", days, tone: "danger", label: "TOMORROW" };
-  }
-  if (days <= shelfPolicy.soonDays) {
-    return {
-      state: "soon",
-      days,
-      tone: "warn",
-      label: `${String(days)}D LEFT`,
-    };
   }
   return { state: "later", days, tone: "ok", label: `${String(days)}D` };
 }
