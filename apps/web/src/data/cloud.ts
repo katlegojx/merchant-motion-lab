@@ -441,6 +441,69 @@ export function createCloudRepository(
       if (error) throw new Error(error.message);
     },
 
+    /** Accept any pending team invites for the signed-in user's email */
+    async acceptPendingInvites(uid: string, email: string): Promise<void> {
+      const { data, error } = await getSupabase()
+        .from("team_invites")
+        .select("*")
+        .eq("email", email.toLowerCase().trim())
+        .is("accepted_at", null)
+        .limit(1);
+      if (error) throw error;
+      if (!data || data.length === 0) return;
+
+      const invite = data[0];
+      // Add the user as a member with the invited role
+      await local.addMember(invite.store_id, uid, invite.role, uid);
+      // Mark the invite as accepted
+      const { error: updateError } = await getSupabase()
+        .from("team_invites")
+        .update({ accepted_at: new Date().toISOString(), accepted_by: uid })
+        .eq("id", invite.id);
+      if (updateError) throw updateError;
+    },
+
+    /** Create a pending team invite for a new member */
+    async createTeamInvite(storeId: string, email: string, role: "manager" | "staff", invitedBy: string): Promise<string> {
+      const normalizedEmail = email.toLowerCase().trim();
+      const { data, error } = await getSupabase()
+        .from("team_invites")
+        .insert({ store_id: storeId, email: normalizedEmail, role, invited_by: invitedBy, accepted_at: null, created_at: new Date().toISOString() })
+        .select("id")
+        .single();
+      if (error) throw error;
+      return data.id;
+    },
+
+    /** List all pending invites for a store */
+    async listPendingInvites(storeId: string): Promise<Array<{ id: string; storeId: string; email: string; role: "manager" | "staff"; invitedBy: string; createdAt: string; acceptedAt: string | null; acceptedBy: string | null }>> {
+      const { data, error } = await getSupabase()
+        .from("team_invites")
+        .select("id, store_id, email, role, invited_by, created_at, accepted_at, accepted_by")
+        .eq("store_id", storeId)
+        .is("accepted_at", null);
+      if (error) throw error;
+      return (data ?? []).map((invite) => ({
+        id: invite.id,
+        storeId: invite.store_id,
+        email: invite.email,
+        role: invite.role as "manager" | "staff",
+        invitedBy: invite.invited_by,
+        createdAt: invite.created_at,
+        acceptedAt: invite.accepted_at,
+        acceptedBy: invite.accepted_by,
+      })) as Array<{ id: string; storeId: string; email: string; role: "manager" | "staff"; invitedBy: string; createdAt: string; acceptedAt: string | null; acceptedBy: string | null }>;
+    },
+
+    /** Cancel a pending invite */
+    async cancelTeamInvite(storeId: string, inviteId: string): Promise<void> {
+      const { error } = await getSupabase()
+        .from("team_invites")
+        .update({ accepted_at: new Date(0) })
+        .eq("id", inviteId);
+      if (error) throw error;
+    },
+
     watchMembers(storeId: string, onData: (members: Member[]) => void, onError: (err: Error) => void) {
       let latestMembers: Member[] = [];
       const supabase = getSupabase();

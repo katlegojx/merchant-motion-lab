@@ -19,6 +19,18 @@ export type { MemberRole, ProductInput };
 
 export type Unsubscribe = () => void;
 
+/** A pending invite sent to an email address. */
+export type TeamInvite = {
+  id: string;
+  storeId: string;
+  email: string;
+  role: "manager" | "staff";
+  invitedBy: string;
+  createdAt: string;
+  acceptedAt: string | null;
+  acceptedBy: string | null;
+};
+
 /** Why a line left the shelf. */
 export type WasteReason = "expired" | "damaged" | "stolen" | "scan" | "other";
 
@@ -59,7 +71,7 @@ export type MarkdownRecord = {
  * one interface. Both write documents built by the contract's builders, so the
  * generation guard holds in both modes and the rules hold in one.
  */
-export interface ShopRepository {
+export interface ShopRepository{
   readonly kind: "firestore" | "local";
 
   /** Stores this user owns or is a member of. */
@@ -87,6 +99,17 @@ export interface ShopRepository {
   addMember(storeId: string, uid: string, role: MemberRole, addedBy: string): Promise<void>;
   setMemberRole(storeId: string, member: Member, role: MemberRole): Promise<void>;
   removeMember(storeId: string, member: Member): Promise<void>;
+
+  /** Pending invites for a store. Default empty until a repo supports them. */
+  listPendingInvites?(storeId: string): Promise<TeamInvite[]>;
+  createTeamInvite?(
+    storeId: string,
+    email: string,
+    role: "manager" | "staff",
+    invitedBy: string,
+  ): Promise<string>;
+  cancelTeamInvite?(storeId: string, inviteId: string): Promise<void>;
+  acceptPendingInvites?(uid: string, email: string): Promise<void>;
 
   createProduct(storeId: string, createdBy: string, input: ProductInput): Promise<void>;
   updateProduct(storeId: string, product: Product, input: ProductInput): Promise<void>;

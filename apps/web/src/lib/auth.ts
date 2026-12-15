@@ -71,6 +71,27 @@ async function sessionFor(uid: string, email: string): Promise<StartResult> {
     };
   }
 
+  // Accept any pending team invite for this user's email before checking profiles.
+  if (supabaseConfigured) {
+    try {
+      await getSupabase().rpc("accept_team_invite");
+    } catch (caught) {
+      console.warn("[refiner] invite acceptance failed", caught);
+    }
+  }
+
+  // Re-read profile after invite acceptance (invite may have created the profile).
+  row = null;
+  try {
+    row = await readProfile(uid);
+  } catch (caught) {
+    console.warn("[refiner]", caught);
+    return {
+      kind: "error",
+      message: "The app could not read your profile after invite check. Check the connection and try again.",
+    };
+  }
+
   // No row means no shop has added this email. The app never makes one.
   if (!row) {
     await endAuth();

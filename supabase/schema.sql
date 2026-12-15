@@ -102,3 +102,55 @@ drop policy if exists store_members_read_own on public.store_members;
 create policy store_members_read_own on public.store_members
   for select to authenticated
   using (user_id = auth.uid());
+
+-- ---------------------------------------------------------------
+-- Team invites table
+-- ---------------------------------------------------------------
+
+create table if not exists public.team_invites (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null references stores(store_id) on delete cascade,
+  email text not null check (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'),
+  role text not null check (role in ('manager', 'staff')),
+  invited_by uuid not null references auth.users (id),
+  created_at timestamptz not null default now(),
+  accepted_at timestamptz,
+  accepted_by uuid references auth.users (id),
+  unique (store_id, email)
+);
+
+alter table public.team_invites enable row level security;
+
+-- Owner/manager can read invites for their store
+drop policy if exists team_invites_read on public.team_invites;
+create policy team_invites_read on public.team_invites
+  for select to authenticated
+  using (public.store_role(store_id) in ('owner', 'manager'));
+
+-- Owner/manager can create invites (manager can only create staff)
+drop policy if exists team_invites_create on public.team_invites;
+create policy team_invites_create on public.team_invites
+  for insert to authenticated
+  with check (
+    public.store_role(store_id) in ('owner', 'manager')
+    and (
+      public.store_role(store_id) = 'owner'
+      or role = 'staff'
+    )
+  );
+
+-- The invited person can read their own invite
+drop policy if exists team_invites_read_own on public.team_invites;
+create policy team_invites_read_own on public.team_invites
+  for select to authenticated
+  using (email = lower(request.auth.email));
+
+-- The invited person can accept their own invite
+drop policy if exists team_invites_accept on public.team_invites;
+create policy team_invites_accept on public.team_invites
+  for update to authenticated
+  using (email = lower(request.auth.email))
+  with check (
+    accepted_at is null
+    and (role = 'staff' or public.store_role(store_id) = 'owner')
+  );
