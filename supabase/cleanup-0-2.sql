@@ -65,21 +65,16 @@ WHERE size IS NULL
 ORDER BY id;
 
 -- ============================================================================
--- STEP 4: Past-date in-stock rows -> set status to 'expired'
+-- STEP 4: Past-date rows keep status 'in-stock' and are shown as 'Expired'
+-- by their expiry_date on the Today screen and stock list.
+-- The database only allows these five status values: in-stock, active, sold,
+-- trashed, stock-out. Past-date rows stay 'in-stock' visually.
 -- ============================================================================
--- Identify in-stock rows with expiry_date before or on 2026-12-10 (today)
--- and change their status to 'expired' so the app shows them as expired, not in-stock.
+-- No status change - past-date rows remain 'in-stock' and are displayed
+-- with an 'Expired' label derived from expiry_date.
 
--- Change status for rows past date (expiry_date <= '2026-12-10' and status = 'in-stock')
-UPDATE public.products
-SET status = 'expired'
-WHERE status = 'in-stock' AND expiry_date <= '2026-12-10';
-
--- Verify the change
-SELECT id, name, barcode, expiry_date, status
-FROM public.products
-WHERE status = 'expired'
-ORDER BY expiry_date;
+-- Allowed statuses: in-stock, active, sold, trashed, stock-out
+-- Past-date rows: status stays 'in-stock', shown with 'Expired' label from expiry_date
 
 -- ============================================================================
 -- STEP 5: Do NOT invent any price

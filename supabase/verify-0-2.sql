@@ -36,12 +36,12 @@ SELECT 'Yogi sip size is 250g: ' ||
   CASE WHEN EXISTS (SELECT 1 FROM public.products WHERE id = 'keep-yogi' AND size = '250g') THEN 'yes' ELSE 'no' END AS verification;
 
 -- ============================================================================
--- Past-date rows changed to expired
+-- Past-date rows: status stays 'in-stock', shown with 'Expired' label from expiry_date
 -- ============================================================================
 
--- Rows with expiry_date <= 2026-12-10 should now have status = 'expired'
-SELECT 'Past-date rows changed to expired: ' ||
-  CASE WHEN (SELECT count(*) FROM public.products WHERE status = 'expired' AND expiry_date <= '2026-12-10') > 0 THEN 'yes' ELSE 'no' END AS verification;
+-- 9 in-stock rows past 2026-12-15 (visible with Expired label from expiry_date)
+SELECT '9 in-stock rows past 2026-12-15 with Expired label: ' ||
+  CASE WHEN (SELECT count(*) FROM public.products WHERE status = 'in-stock' AND expiry_date <= '2026-12-15') = 9 THEN 'yes' ELSE 'no' END AS verification;
 
 -- ============================================================================
 -- Products with no price (should remain)

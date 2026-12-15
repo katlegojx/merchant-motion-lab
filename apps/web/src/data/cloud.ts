@@ -8,7 +8,6 @@ import { getSupabase } from "../lib/supabase";
 import {
   CLOUD_STATUS_IN_STOCK,
   CLOUD_STATUS_TRASHED,
-  CLOUD_STATUS_EXPIRED,
   rowFields,
   rowToProduct,
   type ProductRow,
@@ -315,17 +314,6 @@ export function createCloudRepository(
             clean.qty,
           );
         }
-        // Log expiry change if the expiry date changed
-        if (clean.expiry !== product.expiry) {
-          await log(
-            "expiry",
-            product.id,
-            clean.name,
-            null,
-            CLOUD_STATUS_EXPIRED,
-            clean.qty,
-          );
-        }
       } catch (caught) {
         await report(caught, product.id);
       }
@@ -347,13 +335,6 @@ export function createCloudRepository(
           CLOUD_STATUS_TRASHED,
           product.qty,
         );
-        // Also set any expired rows back to in-stock if they were recently restored
-        if (product.status === CLOUD_STATUS_EXPIRED) {
-          await getSupabase()
-            .from("products")
-            .update({ status: CLOUD_STATUS_IN_STOCK, updated_by: uid })
-            .eq("id", product.id);
-        }
       } catch (caught) {
         console.warn("[refiner] cloud clear failed", caught);
         onProblem(problemLine(caught));
@@ -376,11 +357,7 @@ export function createCloudRepository(
           CLOUD_STATUS_TRASHED,
           CLOUD_STATUS_IN_STOCK,
           null,
-        );
-        // If the product was previously expired, ensure status is in-stock
-        if (product.status === CLOUD_STATUS_EXPIRED) {
-          // The updateRow already sets status to IN_STOCK, so no extra action needed
-        }        );
+        );        );
       } catch (caught) {
         await report(caught, product.id);
       }
