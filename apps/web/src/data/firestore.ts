@@ -271,31 +271,19 @@ export function createFirestoreRepository(): ShopRepository {
     },
 
     watchPlanogram(storeId, onData, onError) {
-      // Try Firestore first, fall back to localStorage if no signal
-      let latestPlan: Planogram | null = null;
-      const offFirestore = onSnapshot(
+      return onSnapshot(
         planRef(storeId),
         (snapshot) => {
           try {
-            latestPlan = normalisePlan(snapshot.exists() ? snapshot.data() : null);
-            onData(latestPlan);
+            onData(normalisePlan(snapshot.exists() ? snapshot.data() : null));
           } catch (error) {
-            onError(error instanceof Error ? error : new Error("Unreadable planogram."));
+            onError(
+              error instanceof Error ? error : new Error("Unreadable planogram."),
+            );
           }
         },
         (error) => onError(error),
       );
-      // Fall back to local planogram if Firestore fails or has no data
-      const offLocal = local.watchPlanogram(storeId, (list) => {
-        if (latestPlan) onData(latestPlan);
-        else onData(list);
-      }, onError);
-      // If Firestore recovers, switch back to it
-      offFirestore.then(unsubscribe => {
-        setTimeout(() => {
-          offLocal.unsubscribe();
-        }, 5000);
-      });
     },
 
     async savePlanogram(storeId, plan: Planogram) {

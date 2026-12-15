@@ -97,6 +97,8 @@ function inputOf(product: Product): ProductInput {
 const ROW_COLUMNS =
   "id, name, barcode, quantity, expiry_date, status, size, price, category, created_by, updated_by";
 
+const PLAN_COLUMNS = "store_id, plan_json, updated_at";
+
 /**
  * The shop's shelf in `public.products`, with a copy on this phone.
  *
@@ -139,6 +141,25 @@ export function createCloudRepository(
     } catch (caught) {
       console.warn("[refiner] event write failed", caught);
     }
+  }
+
+  /** Fetch the planogram from Supabase. */
+  async function fetchPlanogram(storeId: string): Promise<any> {
+    const { data, error } = await getSupabase()
+      .from("planogram")
+      .select(PLAN_COLUMNS)
+      .eq("store_id", storeId)
+      .single();
+    if (error) throw error;
+    return data; // { store_id, plan_json, updated_at }
+  }
+
+  /** Save the planogram to Supabase. */
+  async function savePlanogramToSupabase(storeId: string, plan: any): Promise<void> {
+    const { error } = await getSupabase()
+      .from("planogram")
+      .upsert({ store_id: storeId, plan_json: JSON.stringify(plan), updated_at: new Date().toISOString() });
+    if (error) throw error;
   }
 
   async function fetchRows(): Promise<ProductRow[]> {
@@ -360,6 +381,23 @@ export function createCloudRepository(
         );        );
       } catch (caught) {
         await report(caught, product.id);
+      }
+    },
+
+    async watchPlanogram(storeId: string, onData: (plan: any) => void, onError: (err: Error) => void) {
+      try {
+        const planogram = await fetchPlanogram(storeId);
+        onData(planogram ? planogram.plan_json : null);
+      } catch (caught: any) {
+        onError(new Error(caught.message || "Unreadable planogram."));
+      }
+    },
+
+    async savePlanogram(storeId: string, plan: any) {
+      try {
+        await savePlanogramToSupabase(storeId, plan);
+      } catch (caught: any) {
+        onProblem(problemLine(caught));
       }
     },
   };
