@@ -30,3 +30,26 @@ export function getSupabase(): SupabaseClient {
   });
   return cached;
 }
+
+/** Make a new account with a one-use client. The owner's session is not touched. */
+export async function createAccountForTeam(email: string, password: string) {
+  if (!supabaseConfigured) {
+    throw new Error("Sign-in is not set up in this build.");
+  }
+  const tempClient = createClient(url, key, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      storageKey: `merchant.signup.${Date.now()}.${Math.random().toString(36).slice(2)}`,
+    },
+  });
+  try {
+    const { data, error } = await tempClient.auth.signUp({ email, password });
+    if (error) throw error;
+    return data;
+  } finally {
+    try {
+      await tempClient.auth.signOut();
+    } catch {}
+  }
+}

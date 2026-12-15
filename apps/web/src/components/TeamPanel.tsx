@@ -2,6 +2,7 @@ import { useState, useEffect, type FormEvent } from "react";
 import { ROLE_LABEL, type MemberRole } from "@refiner/contract";
 
 import type { Member } from "../data/types";
+import { createAccountForTeam } from "../lib/supabase";
 import { friendlyError } from "../lib/errors";
 
 type Props = {
@@ -33,6 +34,9 @@ export function TeamPanel({
   const [role, setRole] = useState<MemberRole>("staff");
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [createEmail, setCreateEmail] = useState("");
+  const [createPassword, setCreatePassword] = useState("");
+  const [createRole, setCreateRole] = useState<MemberRole>("staff");
 
   // Determine if the current user is a manager, to restrict the form.
   const userMember = members.find((m) => m.uid === me);
@@ -138,6 +142,61 @@ export function TeamPanel({
             ))}
           </ul>
         )}
+
+                {/* Create account and add - one go */}
+        {isCurrentUserManager || ownerId === me ? (
+          <form
+            className="team__form"
+            onSubmit={async (event: FormEvent<HTMLFormElement>) => {
+              event.preventDefault();
+              const email = createEmail.trim();
+              if (!email) return setLocalError("Enter an email address.");
+              if (!email.includes("@")) return setLocalError("Enter a valid email.");
+              if (createPassword.length < 8) return setLocalError("Password must be at least 8 characters.");
+
+              setBusy(true);
+              setLocalError(null);
+              try {
+                const data = await createAccountForTeam(email, createPassword);
+                const newUserId = data?.user?.id;
+                if (!newUserId) throw new Error("That email already has an account. Use Add by email to invite them.");
+                await onAdd(newUserId, createRole);
+                const needsConfirm = !data?.session;
+                if (needsConfirm) {
+                  setLocalError("Account made. They must confirm the email before they can sign in.");
+                }
+                setCreateEmail("");
+                setCreatePassword("");
+                setCreateRole("staff");
+                setBusy(false);
+              } catch (caught) {
+                setLocalError(friendlyError(caught));
+                setBusy(false);
+              }
+            }}
+          >
+            <label className="field grow">
+              <span>Create account and add</span>
+              <input type="email" value={createEmail} onChange={(event) => setCreateEmail(event.target.value)} placeholder="person@example.com" maxLength={256} />
+              <small className="muted small">Make a sign-in account now, then add the person to this shop. They can sign straight in.</small>
+            </label>
+            <label className="field grow">
+              <span>Password</span>
+              <input type="password" value={createPassword} onChange={(event) => setCreatePassword(event.target.value)} autoComplete="new-password" maxLength={128} />
+              <small className="muted small">At least 8 characters.</small>
+            </label>
+            <label className="field">
+              <span>Role</span>
+              <select value={createRole} onChange={(event) => setCreateRole(event.target.value as MemberRole)}>
+                <option value="staff">Staff can only look</option>
+                {isCurrentUserManager ? null : <option value="manager">Manager can change the shelf</option>}
+              </select>
+            </label>
+            <button className="btn btn--primary" type="submit" disabled={busy}>
+              {busy ? "Creating…" : "Create account and add"}
+            </button>
+          </form>
+        ) : null}
 
         {/* Email invite form - primary */}
         {isCurrentUserManager || ownerId === me ? (
