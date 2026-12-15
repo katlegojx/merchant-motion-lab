@@ -14,7 +14,7 @@ import {
 } from "./cloudProducts";
 import { createLocalRepository } from "./local";
 import { writeEvent, type EventAction } from "./productEvents";
-import type { Product, ShopRepository, Member } from "./types";
+import type { Product, ShopRepository, Member, MemberRole } from "./types";
 
 /** The one plain line a failed cloud write shows. */
 export const CLOUD_FAIL_LINE =
@@ -325,16 +325,6 @@ export function createCloudRepository(
             clean.qty,
           );
         }
-        if (clean.price !== product.price) {
-          await log(
-            "price",
-            product.id,
-            clean.name,
-            product.price ? String(product.price) : null,
-            CLOUD_STATUS_IN_STOCK,
-            clean.price,
-          );
-        }
         if (clean.sell !== product.sell) {
           await log(
             "markdown",
@@ -388,7 +378,7 @@ export function createCloudRepository(
           CLOUD_STATUS_TRASHED,
           CLOUD_STATUS_IN_STOCK,
           null,
-        );        );
+        );
       } catch (caught) {
         await report(caught, product.id);
       }
@@ -408,74 +398,81 @@ export function createCloudRepository(
         else onData(list);
       }, onError);
       // When Firestore recovers, switch back to it after 5 seconds
-      setTimeout(() => {
-        offLocal.unsubscribe();
+      const timer = window.setTimeout(() => {
+        offLocal();
       }, 5000);
       // Return unsubscribe function to stop listening
       return () => {
+        window.clearTimeout(timer);
         offFirestore.catch(() => {});
-        offLocal.unsubscribe();
+        offLocal();
       };
     },
 
-    async savePlanogram(storeId: string, plan: any) {
-      try {
-        await savePlanogramToSupabase(storeId, plan);
-      } catch (caught: any) {
-        onProblem(problemLine(caught));
-      }
-    },
-
-    async addMember(storeId: string, uid: string, role: MemberRole, addedBy: string) {
+    async addMember(storeId: string, memberUid: string, role: MemberRole, addedBy: string) {
+      await local.addMember(storeId, memberUid, role, addedBy);
       const { error } = await getSupabase()
         .from("store_members")
-        .insert({ store_id: storeId, user_id: uid, role, created_at: new Date().toISOString() });
-      if (error) throw error;
+        .insert({ store_id: storeId, user_id: memberUid, role, created_at: new Date().toISOString() });
+      if (error) throw new Error(error.message);
     },
 
-    async setMemberRole(storeId: string, memberUid: string, role: MemberRole) {
+    async setMemberRole(storeId: string, member: Member, role: MemberRole) {
+      await local.setMemberRole(storeId, member, role);
       const { error } = await getSupabase()
         .from("store_members")
-        .update({ role }).eq("user_id", memberUid).eq("store_id", storeId);
-      if (error) throw error;
+        .update({ role }).eq("user_id", member.uid).eq("store_id", storeId);
+      if (error) throw new Error(error.message);
     },
 
-    async removeMember(storeId: string, memberUid: string) {
+    async removeMember(storeId: string, member: Member) {
+      await local.removeMember(storeId, member);
       const { error } = await getSupabase()
         .from("store_members")
-        .delete().eq("user_id", memberUid).eq("store_id", storeId);
-      if (error) throw error;
+        .delete().eq("user_id", member.uid).eq("store_id", storeId);
+      if (error) throw new Error(error.message);
+    },
+
+    async restoreMember(storeId: string, member: Member) {
+      await local.restoreMember(storeId, member);
+      const { error } = await getSupabase()
+        .from("store_members")
+        .upsert({ store_id: storeId, user_id: member.uid, role: member.role, created_at: member.createdAt || new Date().toISOString() }, { onConflict: "store_id,user_id" });
+      if (error) throw new Error(error.message);
     },
 
     watchMembers(storeId: string, onData: (members: Member[]) => void, onError: (err: Error) => void) {
       let latestMembers: Member[] = [];
-      const offSupa = getSupabase()
-        .from("store_members")
-        .select("user_id, role")
-        .eq("store_id", storeId)
-        .on((payload) => {
-          const members = payload.data?.map((m: any) => ({
-            id: m.user_id,
-            uid: m.user_id,
-            role: m.role,
-            addedBy: "",
-          })) || [];
-          latestMembers = members;
-          onData(members.sort((a, b) => a.role.localeCompare(b.role)));
-        })
-        .subscribe();
+      const supabase = getSupabase();
+      let active = true;
+      const load = async () => {
+        const { data, error } = await supabase.from("store_members").select("user_id, role, added_by, created_at").eq("store_id", storeId);
+        if (error) {
+          if (active) onError(new Error(error.message));
+          return;
+        }
+        const members = ((data ?? []) as Array<{user_id:string;role:string;added_by?:string;created_at?:string}>).map((m) => ({
+          id: m.user_id,
+          uid: m.user_id,
+          role: m.role,
+          addedBy: m.added_by ?? "",
+          createdAt: m.created_at ?? "",
+          schemaVersion: 4 as const,
+          updatedAt: m.created_at ?? "",
+        })) as Member[];
+        latestMembers = members.sort((a,b)=>a.role.localeCompare(b.role));
+        if (active) onData(latestMembers);
+      };
+      void load();
+      const timer = window.setInterval(()=>void load(), 30000);
       const offLocal = local.watchMembers(storeId, (list) => {
-        if (latestMembers.length > 0) onData(latestMembers.sort((a, b) => a.role.localeCompare(b.role)));
+        if (latestMembers.length > 0) onData(latestMembers);
         else onData(list);
       }, onError);
-      // When Supabase recovers, switch back after 5 seconds
-      setTimeout(() => {
-        offLocal.unsubscribe();
-      }, 5000);
-      // Return unsubscribe function to stop listening
       return () => {
-        offSupa.unsubscribe();
-        offLocal.unsubscribe();
+        active = false;
+        window.clearInterval(timer);
+        offLocal();
       };
     },
 

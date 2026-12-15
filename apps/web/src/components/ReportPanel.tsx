@@ -1,20 +1,19 @@
-import { useMemo, useState, useEffect } from "react";
-import { buildReport } from "@refiner/contract";
+import { useEffect, useMemo, useState } from "react";
 import {
-  BarChart,
   Bar,
+  BarChart,
   CartesianGrid,
   Tooltip,
   Legend,
   XAxis,
   YAxis,
   ResponsiveContainer,
-  dataPointLabel,
+  LabelList,
 } from "recharts";
-import { watchProductEvents, shownName, clockOf, VERB, SHOWS_AMOUNT } from "../data/productEvents";
-
-import type { MarkdownRecord, Product, WasteRecord } from "../data/types";
+import { buildReport, daysUntil, formatMoney } from "@refiner/contract";
 import { downloadCsv } from "../lib/csv";
+import { eventLine, watchProductEvents, type ProductEvent } from "../data/productEvents";
+import type { MarkdownRecord, Product, WasteRecord } from "../data/types";
 import type { CountSave } from "../lib/saves";
 import { savedThisWeek } from "../lib/rules";
 import { OrderList } from "./OrderList";
@@ -30,7 +29,30 @@ type Props = {
   waste: WasteRecord[];
   markdowns: MarkdownRecord[];
   saves: CountSave[];
+  events?: ProductEvent[];
 };
+
+const tickStyle = { fill: "currentColor", fontSize: 12 } as const;
+
+function ChartCard({
+  title,
+  summary,
+  children,
+}: {
+  title: string;
+  summary: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="card">
+      <header className="card__head">
+        <h2>{title}</h2>
+      </header>
+      <div className="chart-box" style={{ width: "100%", height: 260 }}>{children}</div>
+      <p className="chart-summary">{summary}</p>
+    </section>
+  );
+}
 
 export function ReportPanel({
   products,
@@ -41,6 +63,7 @@ export function ReportPanel({
   waste,
   markdowns,
   saves,
+  events: eventsProp,
 }: Props) {
   const report = useMemo(
     () => buildReport(products, now, storeName, currency),
@@ -51,70 +74,15 @@ export function ReportPanel({
     [products, markdowns, saves, now],
   );
 
-  // ---------- Waste by reason ----------
-  const wasteByReason = useMemo(() => {
-    const reasons: Record<string, { count: number; total: number }> = {
-      expired: { count: 0, total: 0 },
-      damaged: { count: 0, total: 0 },
-      stolen: { count: 0, total: 0 },
-      scan: { count: 0, total: 0 },
-      other: { count: 0, total: 0 },
-    };
-    for (const record of waste) {
-      const key = record.reason ?? "other";
-      if (key in wasteByReason) {
-        wasteByReason[key].count += 1;
-        wasteByReason[key].total += record.costValue;
-      }
-    }
-    return reasons;
-  }, [waste]);
-  const wasteHasData = Object.values(wasteByReason).some((r) => r.count > 0);
-  const wasteTotalLines = Object.values(wasteByReason).reduce((sum, r) => sum + r.count, 0);
+  const [ownEvents, setOwnEvents] = useState<ProductEvent[]>([]);
+  useEffect(() => {
+    if (eventsProp) return;
+    return watchProductEvents(setOwnEvents, () => setOwnEvents([]));
+  }, [eventsProp]);
+  const events = eventsProp ?? ownEvents;
 
-  // ---------- Expiry forecast ----------
-  const expiryData = useMemo(() => {
-    const days: Record<string, number> = {};
-    for (let i = 0; i < 14; i++) {
-      const day = new Date(now);
-      day.setDate(day.getDate() + i);
-      const key = day.toISOString().slice(0, 10);
-      days[key] = 0;
-    }
-    let productsWithDate = 0;
-    for (const product of products) {
-      if (!product.expiry) continue;
-      productsWithDate++;
-      const expDate = product.expiry.toISOString().slice(0, 10);
-      const diffDays = Math.ceil((new Date(expDate).getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-      if (diffDays >= 0 && diffDays < 14) {
-        days[expDate] = (days[expDate] || 0) + 1;
-      }
-    }
-    return { days, productsWithDate };
-  }, [products, now]);
-  const expiryHasData = expiryData.productsWithDate > 0;
-  const expiryTotal = Object.values(expiryData.days).reduce((sum, c) => sum + c, 0);
-
-  // ---------- Stock value by category ----------
-  const stockValueHasData = products.some((p) => (p.sell ?? 0) > 0);
-  const stockValueMessage = stockValueHasData
-    ? ""
-    : "Prices are missing, so the stock value cannot be shown yet. Add prices in Stock.";
-
-  // ---------- Slowest sellers from events ----------
-  const events = useMemo(() => {
-    const off = watchProductEvents((eventList) => {});
-    return [];
-  }, []);
-  const slowestHasData = events && events.length >= 3;
-
-  // ---------- Report ----------
-  const report = useMemo(
-    () => buildReport(products, now, storeName, currency),
-    [products, now, storeName, currency],
-  );
   const [orderOpen, setOrderOpen] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
 
   async function copy() {
     try {
@@ -126,47 +94,85 @@ export function ReportPanel({
     window.setTimeout(() => setCopied(null), 4000);
   }
 
-  // State for change log events
-  const [events, setEvents] = useState<ProductEvent[]>([]);
-  const [unsubscribe, setUnsubscribe] = useState<(() => void) | null>(null);
+  const wasteByReason = useMemo(() => {
+    const byReason = new Map<string, { reason: string; count: number; total: number }>();
+    for (const rec of waste) {
+      const key = rec.reason ?? "other";
+      const row = byReason.get(key) ?? { reason: key, count: 0, total: 0 };
+      row.count += 1;
+      row.total += rec.costValue;
+      byReason.set(key, row);
+    }
+    return [...byReason.values()].filter((r) => r.count > 0);
+  }, [waste]);
+  const wasteTotal = wasteByReason.reduce((s, r) => s + r.total, 0);
+  const wasteCount = wasteByReason.reduce((s, r) => s + r.count, 0);
 
-  useEffect(() => {
-    const off = watchProductEvents((eventList) => {
-      setEvents(eventList);
-    });
-    setUnsubscribe(off);
-  }, [products, now, storeName, currency]);
+  const expiryBins = useMemo(() => {
+    const bins: { label: string; count: number }[] = [
+      { label: "Overdue", count: 0 },
+      { label: "Today", count: 0 },
+      { label: "1–2 days", count: 0 },
+      { label: "3–7 days", count: 0 },
+      { label: "8–14 days", count: 0 },
+    ];
+    let count = 0;
+    for (const p of products) {
+      const d = daysUntil(p.expiry, now);
+      if (d === null) continue;
+      count += 1;
+      if (d < 0) bins[0]!.count += 1;
+      else if (d === 0) bins[1]!.count += 1;
+      else if (d <= 2) bins[2]!.count += 1;
+      else if (d <= 7) bins[3]!.count += 1;
+      else if (d <= 14) bins[4]!.count += 1;
+    }
+    return { bins, count, in14: bins.reduce((s, b) => s + b.count, 0) };
+  }, [products, now]);
 
-  // Cleanup subscription on unmount or deps change
-  useEffect(() => {
-    return () => {
-      if (unsubscribe) unsubscribe();
+  const stockByCat = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of products) {
+      const cat = p.category?.trim() || "Uncategorised";
+      map.set(cat, (map.get(cat) ?? 0) + p.sell * p.qty);
+    }
+    return [...map.entries()]
+      .map(([category, value]) => ({ category, value: Math.round(value * 100) / 100 }))
+      .filter((r) => r.value > 0)
+      .sort((a, b) => b.value - a.value);
+  }, [products]);
+  const stockTotal = stockByCat.reduce((s, r) => s + r.value, 0);
+
+  const slowest = useMemo(() => {
+    if (!events.length) return { hasData: false, rows: [] as { name: string; days: number }[], summary: "" };
+    const firstAdd = new Map<string, number>();
+    for (const e of events) {
+      if (e.action !== "add") continue;
+      const t = new Date(e.created_at).getTime();
+      if (!Number.isFinite(t)) continue;
+      const cur = firstAdd.get(e.product_name);
+      if (cur === undefined || t < cur) firstAdd.set(e.product_name, t);
+    }
+    if (firstAdd.size < 2) return { hasData: false, rows: [] as { name: string; days: number }[], summary: "" };
+    const rows = [...firstAdd.entries()]
+      .map(([name, t]) => ({ name, days: Math.max(0, Math.floor((now.getTime() - t) / 86400000)) }))
+      .sort((a, b) => b.days - a.days)
+      .slice(0, 8);
+    const top = rows[0];
+    return {
+      hasData: rows.length > 1,
+      rows,
+      summary: top ? `${top.name} has been on the shelf longest (${top.days} days).` : "",
     };
-  }, [unsubscribe]);
+  }, [events, now]);
 
-  // Build the 30-day list from state, rebuild when events change
   const changeLog = useMemo(() => {
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    const recent = events
-      .filter((e) => new Date(e.created_at) >= thirtyDaysAgo)
-      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-    return recent.map((event) => {
-      const time = clockOf(event.created_at);
-      const who = shownName(event);
-      const verb = VERB[event.action] ?? "changed";
-      const amount =
-        SHOWS_AMOUNT.includes(event.action) &&
-        typeof event.amount === "number" &&
-        Number.isFinite(event.amount)
-          ? `${String(event.amount)} × `
-          : "";
-      const fromTo = event.from_status && event.to_status
-        ? `from ${event.from_status} to ${event.to_status}`
-        : "";
-      return `${time}${who} ${verb} ${amount}${event.product_name} (${fromTo})`;
-    });
-  }, [events]);
+    const since = now.getTime() - 30 * 86400000;
+    return [...events]
+      .filter((e) => new Date(e.created_at).getTime() >= since)
+      .sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at))
+      .map(eventLine);
+  }, [events, now]);
 
   if (orderOpen) {
     return (
@@ -188,11 +194,7 @@ export function ReportPanel({
             <b>Order list</b>
             <small>What is short, and how much to buy for 7 days.</small>
           </div>
-          <button
-            className="btn btn--primary"
-            type="button"
-            onClick={() => setOrderOpen(true)}
-          >
+          <button className="btn btn--primary" type="button" onClick={() => setOrderOpen(true)}>
             Order list
           </button>
         </div>
@@ -200,85 +202,107 @@ export function ReportPanel({
 
       <SavedCard figure={saved} currency={currency} />
 
-      {/* Four charts above the change log */}
-      {/* 1. Waste by reason */}
-      <ResponsiveContainer width="100%" height={400}>
-        <BarChart data={wasteHasData ? Object.entries(wasteByReason).map(([reason, { count, total }]) => ({ reason, count, total: total / 100 })) : []} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
-          <XAxis dataKey="name" tick={{ fill: "#666" }} />
-          <YAxis tick={{ fill: "#666" }} />
-          <Tooltip />
-          <Legend verticalAlign="top" height={36} />
-          <dataPointLabel position="top" fontSize={10} fill="#666" />
-        </BarChart>
-      </ResponsiveContainer>
+      <ChartCard
+        title="Waste by reason"
+        summary={wasteByReason.length ? `${wasteCount} lines wasted · ${formatMoney(wasteTotal, currency)} lost` : "No waste recorded yet"}
+      >
+        {wasteByReason.length ? (
+          <ResponsiveContainer>
+            <BarChart data={wasteByReason} margin={{ top: 24, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" className="chart-grid" />
+              <XAxis dataKey="reason" tick={tickStyle} />
+              <YAxis tick={tickStyle} allowDecimals={false} />
+              <Tooltip />
+              <Legend />
+              <Bar dataKey="total" name="Value lost" fill="var(--danger)" radius={[4, 4, 0, 0]}>
+                <LabelList dataKey="count" position="top" />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        ) : (
+          <p className="empty">No waste recorded yet</p>
+        )}
+      </ChartCard>
 
-      {/* 2. Expiry forecast */}
-      <ResponsiveContainer width="100%" height={400}>
-        <BarChart data={expiryHasData ? Object.entries(expiryData.days).map(([date, count]) => ({ date, count })) : []} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
-          <XAxis dataKey="name" tick={{ fill: "#666" }} />
-          <YAxis tick={{ fill: "#666" }} />
-          <Tooltip />
-          <Legend verticalAlign="top" height={36} />
-          <dataPointLabel position="top" fontSize={10} fill="#666" />
-        </BarChart>
-      </ResponsiveContainer>
+      <ChartCard
+        title="Expiry in the next 14 days"
+        summary={expiryBins.count ? `${expiryBins.in14} items expire in the next 14 days` : "Not enough sales data yet"}
+      >
+        {expiryBins.count ? (
+          <ResponsiveContainer>
+            <BarChart data={expiryBins.bins} margin={{ top: 24, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" className="chart-grid" />
+              <XAxis dataKey="label" tick={tickStyle} interval={0} angle={-15} textAnchor="end" height={50} />
+              <YAxis tick={tickStyle} allowDecimals={false} />
+              <Tooltip />
+              <Legend />
+              <Bar dataKey="count" name="Lines" fill="var(--warn)" radius={[4, 4, 0, 0]}>
+                <LabelList dataKey="count" position="top" />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        ) : (
+          <p className="empty">Not enough sales data yet</p>
+        )}
+      </ChartCard>
 
-      {/* 3. Stock value by category */}
-      <ResponsiveContainer width="100%" height={400}>
-        <BarChart data={stockValueHasData ? [] : []} margin={{ top: 20, right: 30, left: 0, bottom: 40 }} layout="horizontal">
-          <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
-          <XAxis dataKey="value" tick={{ fill: "#666" }} />
-          <YAxis dataKey="category" tick={{ fill: "#666" }} />
-          <Tooltip />
-          <Legend verticalAlign="top" height={36} />
-          <dataPointLabel position="insideLeft" fontSize={10} fill="#666" />
-        </BarChart>
-      </ResponsiveContainer>
+      <ChartCard
+        title="Stock value by category"
+        summary={stockByCat.length ? `${formatMoney(stockTotal, currency)} on the shelf` : "Prices are missing, so the stock value cannot be shown yet. Add prices in Stock."}
+      >
+        {stockByCat.length ? (
+          <ResponsiveContainer>
+            <BarChart data={stockByCat} layout="vertical" margin={{ top: 8, right: 48, left: 8, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" className="chart-grid" horizontal={false} />
+              <XAxis type="number" tick={tickStyle} />
+              <YAxis type="category" dataKey="category" tick={tickStyle} width={110} />
+              <Tooltip />
+              <Legend />
+              <Bar dataKey="value" name="Value" fill="var(--accent)" radius={[0, 4, 4, 0]}>
+                <LabelList dataKey="value" position="right" />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        ) : (
+          <p className="empty">Prices are missing, so the stock value cannot be shown yet. Add prices in Stock.</p>
+        )}
+      </ChartCard>
 
-      {/* 4. Slowest sellers */}
-      <ResponsiveContainer width="100%" height={400}>
-        <BarChart data={slowestHasData ? events : []} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
-          <XAxis dataKey="product_name" tick={{ fill: "#666" }} />
-          <YAxis tick={{ fill: "#666" }} />
-          <Tooltip />
-          <Legend verticalAlign="top" height={36} />
-          <dataPointLabel position="top" fontSize={10} fill="#666" />
-        </BarChart>
-      </ResponsiveContainer>
+      <ChartCard
+        title="Slowest sellers"
+        summary={slowest.hasData ? slowest.summary : "Not enough sales data yet"}
+      >
+        {slowest.hasData ? (
+          <ResponsiveContainer>
+            <BarChart data={slowest.rows} margin={{ top: 24, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" className="chart-grid" />
+              <XAxis dataKey="name" tick={tickStyle} interval={0} angle={-20} textAnchor="end" height={60} />
+              <YAxis tick={tickStyle} allowDecimals={false} />
+              <Tooltip />
+              <Legend />
+              <Bar dataKey="days" name="Days on shelf" fill="var(--ok)" radius={[4, 4, 0, 0]}>
+                <LabelList dataKey="days" position="top" />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        ) : (
+          <p className="empty">Not enough sales data yet</p>
+        )}
+      </ChartCard>
 
       <section className="card">
         <header className="card__head">
           <h2>Store report</h2>
-          <span className="muted small">
-            {address ? `${address} · ` : ""}generated from {products.length} lines
-          </span>
+          <span className="muted small">{address ? `${address} · ` : ""}generated from {products.length} lines</span>
         </header>
         {products.length === 0 ? (
-          <p className="alert alert--soft">
-            Nothing on the shelf yet, so this report has no lines. Open Add and
-            put a line on the shelf first.
-          </p>
+          <p className="alert alert--soft">Nothing on the shelf yet, so this report has no lines. Open Add and put a line on the shelf first.</p>
         ) : null}
-        <p className="note">
-          Plain text so it pastes into WhatsApp without losing its shape. The
-          same function is tested against a fixed clock, so the numbers do not
-          depend on the machine's timezone.
-        </p>
-        <pre className="report">{report}</pre>
+        <p className="note">Plain text so it pastes into WhatsApp without losing its shape.</p>
+        <pre className="report report--scroll">{report}</pre>
         <div className="form__actions">
-          <button className="btn btn--primary" type="button" onClick={copy}>
-            Copy for WhatsApp
-          </button>
-          <button
-            className="btn btn--ghost"
-            type="button"
-            onClick={() => downloadCsv(products, now, storeName)}
-          >
-            Export file
-          </button>
+          <button className="btn btn--primary" type="button" onClick={copy}>Copy for WhatsApp</button>
+          <button className="btn btn--ghost" type="button" onClick={() => downloadCsv(products, now, storeName)}>Export file</button>
         </div>
         {copied ? <p className="alert alert--ok">{copied}</p> : null}
       </section>
@@ -286,17 +310,16 @@ export function ReportPanel({
       <section className="card">
         <header className="card__head">
           <h2>Change log</h2>
-          <span className="muted small">
-            Last 30 days, newest first
-          </span>
+          <span className="muted small">Last 30 days, newest first</span>
         </header>
-        {changeLog.length === 0 ? (
-          <p className="alert alert--soft">
-            No changes in the last 30 days.
-          </p>
-        ) : (
-          <pre className="report">{changeLog.join("\n")}</pre>
-        )}
+        <div className="report-scroll">
+          {changeLog.length === 0 ? (
+            <p className="alert alert--soft">No changes in the last 30 days.</p>
+          ) : (
+            <pre className="report report--scroll-inner">{changeLog.join("\n")}</pre>
+          )}
+        </div>
+        <p className="note">Scroll inside the box to see older changes.</p>
       </section>
 
       <WastePanel records={waste} now={now} currency={currency} />

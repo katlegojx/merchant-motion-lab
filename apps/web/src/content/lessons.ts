@@ -250,7 +250,7 @@ export const LESSONS: readonly Lesson[] = [
     theme: "today",
     title: "Five things, then stop",
     lesson: "Work the Today list from the top and tick as you go.",
-    why: "A short list that gets finished beats a long list that gets read.",
+    why: "A short list you finish beats a long list you read.",
     where: "today",
   },
   {
