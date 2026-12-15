@@ -9,6 +9,7 @@ import {
   XAxis,
   YAxis,
   ResponsiveContainer,
+  dataPointLabel,
 } from "recharts";
 import { watchProductEvents, shownName, clockOf, VERB, SHOWS_AMOUNT } from "../data/productEvents";
 
@@ -49,7 +50,70 @@ export function ReportPanel({
     () => savedThisWeek({ products, markdowns, saves, now }),
     [products, markdowns, saves, now],
   );
-  const [copied, setCopied] = useState<string | null>(null);
+
+  // ---------- Waste by reason ----------
+  const wasteByReason = useMemo(() => {
+    const reasons: Record<string, { count: number; total: number }> = {
+      expired: { count: 0, total: 0 },
+      damaged: { count: 0, total: 0 },
+      stolen: { count: 0, total: 0 },
+      scan: { count: 0, total: 0 },
+      other: { count: 0, total: 0 },
+    };
+    for (const record of waste) {
+      const key = record.reason ?? "other";
+      if (key in wasteByReason) {
+        wasteByReason[key].count += 1;
+        wasteByReason[key].total += record.costValue;
+      }
+    }
+    return reasons;
+  }, [waste]);
+  const wasteHasData = Object.values(wasteByReason).some((r) => r.count > 0);
+  const wasteTotalLines = Object.values(wasteByReason).reduce((sum, r) => sum + r.count, 0);
+
+  // ---------- Expiry forecast ----------
+  const expiryData = useMemo(() => {
+    const days: Record<string, number> = {};
+    for (let i = 0; i < 14; i++) {
+      const day = new Date(now);
+      day.setDate(day.getDate() + i);
+      const key = day.toISOString().slice(0, 10);
+      days[key] = 0;
+    }
+    let productsWithDate = 0;
+    for (const product of products) {
+      if (!product.expiry) continue;
+      productsWithDate++;
+      const expDate = product.expiry.toISOString().slice(0, 10);
+      const diffDays = Math.ceil((new Date(expDate).getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+      if (diffDays >= 0 && diffDays < 14) {
+        days[expDate] = (days[expDate] || 0) + 1;
+      }
+    }
+    return { days, productsWithDate };
+  }, [products, now]);
+  const expiryHasData = expiryData.productsWithDate > 0;
+  const expiryTotal = Object.values(expiryData.days).reduce((sum, c) => sum + c, 0);
+
+  // ---------- Stock value by category ----------
+  const stockValueHasData = products.some((p) => (p.sell ?? 0) > 0);
+  const stockValueMessage = stockValueHasData
+    ? ""
+    : "Prices are missing, so the stock value cannot be shown yet. Add prices in Stock.";
+
+  // ---------- Slowest sellers from events ----------
+  const events = useMemo(() => {
+    const off = watchProductEvents((eventList) => {});
+    return [];
+  }, []);
+  const slowestHasData = events && events.length >= 3;
+
+  // ---------- Report ----------
+  const report = useMemo(
+    () => buildReport(products, now, storeName, currency),
+    [products, now, storeName, currency],
+  );
   const [orderOpen, setOrderOpen] = useState(false);
 
   async function copy() {
@@ -137,8 +201,9 @@ export function ReportPanel({
       <SavedCard figure={saved} currency={currency} />
 
       {/* Four charts above the change log */}
+      {/* 1. Waste by reason */}
       <ResponsiveContainer width="100%" height={400}>
-        <BarChart data={[]} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+        <BarChart data={wasteHasData ? Object.entries(wasteByReason).map(([reason, { count, total }]) => ({ reason, count, total: total / 100 })) : []} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
           <XAxis dataKey="name" tick={{ fill: "#666" }} />
           <YAxis tick={{ fill: "#666" }} />
@@ -148,8 +213,9 @@ export function ReportPanel({
         </BarChart>
       </ResponsiveContainer>
 
+      {/* 2. Expiry forecast */}
       <ResponsiveContainer width="100%" height={400}>
-        <BarChart data={[]} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+        <BarChart data={expiryHasData ? Object.entries(expiryData.days).map(([date, count]) => ({ date, count })) : []} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
           <XAxis dataKey="name" tick={{ fill: "#666" }} />
           <YAxis tick={{ fill: "#666" }} />
@@ -159,8 +225,9 @@ export function ReportPanel({
         </BarChart>
       </ResponsiveContainer>
 
+      {/* 3. Stock value by category */}
       <ResponsiveContainer width="100%" height={400}>
-        <BarChart data={[]} margin={{ top: 20, right: 30, left: 0, bottom: 40 }} layout="horizontal">
+        <BarChart data={stockValueHasData ? [] : []} margin={{ top: 20, right: 30, left: 0, bottom: 40 }} layout="horizontal">
           <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
           <XAxis dataKey="value" tick={{ fill: "#666" }} />
           <YAxis dataKey="category" tick={{ fill: "#666" }} />
@@ -170,8 +237,9 @@ export function ReportPanel({
         </BarChart>
       </ResponsiveContainer>
 
+      {/* 4. Slowest sellers */}
       <ResponsiveContainer width="100%" height={400}>
-        <BarChart data={[]} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+        <BarChart data={slowestHasData ? events : []} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
           <XAxis dataKey="product_name" tick={{ fill: "#666" }} />
           <YAxis tick={{ fill: "#666" }} />
