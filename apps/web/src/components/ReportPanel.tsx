@@ -127,7 +127,7 @@ export function ReportPanel({
       else if (d <= 7) bins[3]!.count += 1;
       else if (d <= 14) bins[4]!.count += 1;
     }
-    return { bins, count, in14: bins.reduce((s, b) => s + b.count, 0) };
+    return { bins, count, in14: bins.slice(1).reduce((s, b) => s + b.count, 0) };
   }, [products, now]);
 
   const stockByCat = useMemo(() => {
