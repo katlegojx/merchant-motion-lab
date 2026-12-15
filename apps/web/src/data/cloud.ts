@@ -149,16 +149,16 @@ export function createCloudRepository(
       .from("planogram")
       .select(PLAN_COLUMNS)
       .eq("store_id", storeId)
-      .single();
+      .maybeSingle();
     if (error) throw error;
-    return data; // { store_id, plan_json, updated_at }
+    return data; // { store_id, plan_json, updated_at } or null when shop has no planogram row yet
   }
 
   /** Save the planogram to Supabase. */
   async function savePlanogramToSupabase(storeId: string, plan: any): Promise<void> {
     const { error } = await getSupabase()
       .from("planogram")
-      .upsert({ store_id: storeId, plan_json: JSON.stringify(plan), updated_at: new Date().toISOString() });
+      .upsert({ store_id: storeId, plan_json: plan, updated_at: new Date().toISOString() });
     if (error) throw error;
   }
 
@@ -384,13 +384,28 @@ export function createCloudRepository(
       }
     },
 
-    async watchPlanogram(storeId: string, onData: (plan: any) => void, onError: (err: Error) => void) {
-      try {
-        const planogram = await fetchPlanogram(storeId);
-        onData(planogram ? planogram.plan_json : null);
-      } catch (caught: any) {
-        onError(new Error(caught.message || "Unreadable planogram."));
-      }
+    watchPlanogram(storeId: string, onData: (plan: any) => void, onError: (err: Error) => void) {
+      let latestPlan: any = null;
+      const offFirestore = fetchPlanogram(storeId).then((planogram) => {
+        latestPlan = planogram ? planogram.plan_json : null;
+        onData(latestPlan);
+      }).catch((err) => {
+        onError(err instanceof Error ? err : new Error("Unreadable planogram."));
+      });
+      // Fall back to phone copy if Firestore has no planogram row yet
+      const offLocal = local.watchPlanogram(storeId, (list) => {
+        if (latestPlan !== null) onData(latestPlan);
+        else onData(list);
+      }, onError);
+      // When Firestore recovers, switch back to it after 5 seconds
+      setTimeout(() => {
+        offLocal.unsubscribe();
+      }, 5000);
+      // Return unsubscribe function to stop listening
+      return () => {
+        offFirestore.catch(() => {});
+        offLocal.unsubscribe();
+      };
     },
 
     async savePlanogram(storeId: string, plan: any) {
