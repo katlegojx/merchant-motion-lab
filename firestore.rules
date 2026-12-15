@@ -240,10 +240,25 @@ service cloud.firestore {
       match /members/{memberId} {
         allow read: if isMember(storeId);
 
-        // Only the owner administers the team, and only for other people. The
-        // `memberId != request.auth.uid` rule is belt and braces: the owner has
-        // no need for a membership, and a manager cannot create one either.
-        allow create, update: if isStoreOwner(storeId)
+        // Owner can do anything with members.
+        // Manager can create staff members only (UI enforces role='staff').
+        // No one other than owner can update or delete members.
+        allow create: if (
+            isStoreOwner(storeId)
+          && request.resource.data.uid == memberId
+          && request.resource.data.uid != request.auth.uid
+          && isValidMember(request.resource.data)
+        )
+        || (
+          memberRole(storeId) == 'manager'
+          && request.resource.data.role == 'staff'
+          && request.resource.data.uid == memberId
+          && request.resource.data.uid != request.auth.uid
+          && isValidMember(request.resource.data)
+        );
+
+        // Only owner can update or delete members.
+        allow update: if isStoreOwner(storeId)
           && request.resource.data.uid == memberId
           && request.resource.data.uid != request.auth.uid
           && isValidMember(request.resource.data);

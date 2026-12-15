@@ -393,7 +393,7 @@ export default function App() {
   useEffect(() => {
     if (!role) return;
     if (tab === "add" && !can(role, "writeStock")) setTab("today");
-    if (tab === "team" && !can(role, "manageTeam")) setTab("today");
+    if (tab === "team" && role === "staff") setTab("today");
   }, [role, tab]);
 
   // Staff have no Settings tab, including if the role arrives after a tap.
@@ -1060,7 +1060,7 @@ export default function App() {
 
   const visibleTabs = TABS.filter((entry) => {
     if (entry.id === "add") return can(role, "writeStock");
-    if (entry.id === "team") return can(role, "manageTeam");
+    if (entry.id === "team") return role !== "staff";
     // Only the profile's Staff role hides a tab for now.
     if (entry.id === "settings") return session.shopRole !== "Staff";
     return true;

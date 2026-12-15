@@ -13,11 +13,12 @@ export type Capability =
   | "writeStock"
   | "deleteStock"
   | "manageTeam"
-  | "manageStore";
+  | "manageStore"
+  | "manageStaff";
 
 const CAPABILITIES: Record<Role, readonly Capability[]> = {
-  owner: ["read", "writeStock", "deleteStock", "manageTeam", "manageStore"],
-  manager: ["read", "writeStock", "deleteStock"],
+  owner: ["read", "writeStock", "deleteStock", "manageTeam", "manageStore", "manageStaff"],
+  manager: ["read", "writeStock", "deleteStock", "manageStaff"],
   staff: ["read"],
 };
 

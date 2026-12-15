@@ -125,7 +125,10 @@ describe("tenant isolation", () => {
       RULES.indexOf("match /members/{memberId}"),
       RULES.indexOf("match /products/{productId}"),
     );
-    expect(team).toContain("allow create, update: if isStoreOwner(storeId)");
+    // Owner can create; manager can create staff only (enforced by UI)
+    expect(team).toContain("allow create: if (");
+    expect(team).toContain("memberRole(storeId) == 'manager'");
+    expect(team).toContain("request.resource.data.role == 'staff'");
     expect(RULES).toContain("function canWriteStock(storeId)");
     expect(functionBody("canWriteStock")).toContain("'owner', 'manager'");
   });

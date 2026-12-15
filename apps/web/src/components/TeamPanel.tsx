@@ -59,6 +59,10 @@ export function TeamPanel({ ownerId, me, members, error, onAdd, onRole, onRemove
     }
   }
 
+  // Determine if the current user is a manager, to restrict the form.
+  const userMember = members.find((m) => m.uid === me);
+  const isCurrentUserManager = userMember?.role === "manager";
+
   return (
     <div className="stack">
       <section className="card">
@@ -112,8 +116,8 @@ export function TeamPanel({ ownerId, me, members, error, onAdd, onRole, onRemove
                       void changeRole(member, event.target.value as MemberRole)
                     }
                   >
-                    <option value="manager">{ROLE_LABEL.manager}</option>
-                    <option value="staff">{ROLE_LABEL.staff}</option>
+                    <option value="manager" disabled={isCurrentUserManager}>{ROLE_LABEL.manager}</option>
+                    <option value="staff" disabled={isCurrentUserManager}>{ROLE_LABEL.staff}</option>
                   </select>
                   <button
                     type="button"
@@ -149,7 +153,9 @@ export function TeamPanel({ ownerId, me, members, error, onAdd, onRole, onRemove
               onChange={(event) => setRole(event.target.value as MemberRole)}
             >
               <option value="staff">Staff can only look</option>
-              <option value="manager">Manager can change the shelf</option>
+              {isCurrentUserManager ? null : (
+                <option value="manager">Manager can change the shelf</option>
+              )}
             </select>
           </label>
           <button className="btn btn--primary" type="submit" disabled={busy}>
@@ -162,8 +168,9 @@ export function TeamPanel({ ownerId, me, members, error, onAdd, onRole, onRemove
         ) : null}
 
         <p className="note">
-          Managers add, edit and delete stock. Staff can read the shelf but not
-          change it. Only the owner can add people or change a role.
+          Only the owner can add people, change roles, or remove members.
+          Managers can add staff members and view the team list.
+          Staff can only view the shelf.
         </p>
       </section>
     </div>
