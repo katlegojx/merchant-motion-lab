@@ -1,5 +1,15 @@
 import { useMemo, useState, useEffect } from "react";
 import { buildReport } from "@refiner/contract";
+import {
+  BarChart,
+  Bar,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  XAxis,
+  YAxis,
+  ResponsiveContainer,
+} from "recharts";
 import { watchProductEvents, shownName, clockOf, VERB, SHOWS_AMOUNT } from "../data/productEvents";
 
 import type { MarkdownRecord, Product, WasteRecord } from "../data/types";
@@ -125,6 +135,51 @@ export function ReportPanel({
       </section>
 
       <SavedCard figure={saved} currency={currency} />
+
+      {/* Four charts above the change log */}
+      <ResponsiveContainer width="100%" height={400}>
+        <BarChart data={[]} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
+          <XAxis dataKey="name" tick={{ fill: "#666" }} />
+          <YAxis tick={{ fill: "#666" }} />
+          <Tooltip />
+          <Legend verticalAlign="top" height={36} />
+          <dataPointLabel position="top" fontSize={10} fill="#666" />
+        </BarChart>
+      </ResponsiveContainer>
+
+      <ResponsiveContainer width="100%" height={400}>
+        <BarChart data={[]} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
+          <XAxis dataKey="name" tick={{ fill: "#666" }} />
+          <YAxis tick={{ fill: "#666" }} />
+          <Tooltip />
+          <Legend verticalAlign="top" height={36} />
+          <dataPointLabel position="top" fontSize={10} fill="#666" />
+        </BarChart>
+      </ResponsiveContainer>
+
+      <ResponsiveContainer width="100%" height={400}>
+        <BarChart data={[]} margin={{ top: 20, right: 30, left: 0, bottom: 40 }} layout="horizontal">
+          <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
+          <XAxis dataKey="value" tick={{ fill: "#666" }} />
+          <YAxis dataKey="category" tick={{ fill: "#666" }} />
+          <Tooltip />
+          <Legend verticalAlign="top" height={36} />
+          <dataPointLabel position="insideLeft" fontSize={10} fill="#666" />
+        </BarChart>
+      </ResponsiveContainer>
+
+      <ResponsiveContainer width="100%" height={400}>
+        <BarChart data={[]} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
+          <XAxis dataKey="product_name" tick={{ fill: "#666" }} />
+          <YAxis tick={{ fill: "#666" }} />
+          <Tooltip />
+          <Legend verticalAlign="top" height={36} />
+          <dataPointLabel position="top" fontSize={10} fill="#666" />
+        </BarChart>
+      </ResponsiveContainer>
 
       <section className="card">
         <header className="card__head">
