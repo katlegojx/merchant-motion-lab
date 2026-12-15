@@ -266,6 +266,7 @@ export default function App() {
 
   const [tip, setTip] = useState<Tip | null>(null);
   const tipChosen = useRef(false);
+  const [pendingInvites, setPendingInvites] = useState<Array<{ email: string; role: MemberRole; id: string }>>([]);
 
   // The look and the shop numbers work before sign-in, from the device copy.
   const { settings, update } = useSettings(session?.uid ?? null);
@@ -325,6 +326,25 @@ export default function App() {
       cancelled = true;
     };
   }, [repository, session]);
+
+  // Load pending invites for owner/manager when a store is open.
+  useEffect(() => {
+    if (!repository || !storeId || !session) return;
+    const isOwner = session.uid === store?.ownerId;
+    const userMember = members.find((m) => m.uid === session.uid);
+    const isManager = userMember?.role === "manager";
+    if (!isOwner && !isManager) return;
+
+    void (async () => {
+      try {
+        if (!repository.listPendingInvites) return;
+        const invites = await repository.listPendingInvites(storeId);
+        setPendingInvites(invites);
+      } catch (caught) {
+        console.warn("[refiner] failed to load pending invites", caught);
+      }
+    })();
+  }, [repository, storeId, session, members, store]);
 
   /* ------------------------------------------------- live store data */
 
@@ -757,6 +777,26 @@ export default function App() {
     offerUndo(`Removed ${member.uid}.`, () =>
       repository.restoreMember(storeId, member),
     );
+  }
+
+  async function handleInvite(email: string, role: MemberRole) {
+    if (!repository || !storeId || !session) return;
+    if (!repository.createTeamInvite) {
+      throw new Error("Email invites are not available in this mode.");
+    }
+    const inviteId = await repository.createTeamInvite(storeId, email, role, session.uid);
+    setPendingInvites((prev) => [...prev, { email, role, id: inviteId }]);
+    setNotice(`Invite sent to ${email}`);
+  }
+
+  async function handleCancelInvite(inviteId: string) {
+    if (!repository || !storeId) return;
+    if (!repository.cancelTeamInvite) {
+      throw new Error("Email invites are not available in this mode.");
+    }
+    await repository.cancelTeamInvite(storeId, inviteId);
+    setPendingInvites((prev) => prev.filter((inv) => inv.id !== inviteId));
+    setNotice("Invite canceled.");
   }
 
   /** Tick a shift job: the time is kept here and in the phone's log. */
@@ -1359,6 +1399,9 @@ export default function App() {
                 onAdd={addMember}
                 onRole={changeMemberRole}
                 onRemove={removeMember}
+                pendingInvites={pendingInvites}
+                onInvite={handleInvite}
+                onCancelInvite={handleCancelInvite}
               />
             ) : null}
 

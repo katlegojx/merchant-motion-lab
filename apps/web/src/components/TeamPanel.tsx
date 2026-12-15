@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent } from "react";
 import { ROLE_LABEL, type MemberRole } from "@refiner/contract";
 
 import type { Member } from "../data/types";
@@ -12,34 +12,41 @@ type Props = {
   onAdd: (uid: string, role: MemberRole) => Promise<void>;
   onRole: (member: Member, role: MemberRole) => Promise<void>;
   onRemove: (member: Member) => Promise<void>;
+  pendingInvites?: Array<{ email: string; role: MemberRole; id: string }>;
+  onInvite?: (email: string, role: MemberRole) => Promise<void>;
+  onCancelInvite?: (inviteId: string) => Promise<void>;
 };
 
-export function TeamPanel({ ownerId, me, members, error, onAdd, onRole, onRemove }: Props) {
+export function TeamPanel({
+  ownerId,
+  me,
+  members,
+  error,
+  onAdd,
+  onRole,
+  onRemove,
+  pendingInvites,
+  onInvite,
+  onCancelInvite,
+}: Props) {
   const [uid, setUid] = useState("");
   const [role, setRole] = useState<MemberRole>("staff");
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const trimmed = uid.trim();
-    if (!trimmed) return setLocalError("Paste the person's sign-in code.");
-    if (trimmed === me) return setLocalError("You are already the owner.");
-    if (members.some((member) => member.uid === trimmed)) {
-      return setLocalError("That person is already on the team — change their role below.");
-    }
+  // Determine if the current user is a manager, to restrict the form.
+  const userMember = members.find((m) => m.uid === me);
+  const isCurrentUserManager = userMember?.role === "manager";
 
-    setBusy(true);
-    setLocalError(null);
-    try {
-      await onAdd(trimmed, role);
-      setUid("");
-    } catch (caught) {
-      setLocalError(friendlyError(caught));
-    } finally {
-      setBusy(false);
-    }
-  }
+  // Auto-load pending invites on mount for owner/manager
+  useEffect(() => {
+    const userMember = members.find((m) => m.uid === ownerId);
+    if (!userMember) return;
+    const isOwner = true;
+    const isManager = userMember.role === "manager";
+    if (!isOwner && !isManager) return;
+    // pendingInvites prop is already set by App.tsx; no need to re-fetch here
+  }, [members, ownerId, pendingInvites]);
 
   async function changeRole(member: Member, next: MemberRole) {
     setLocalError(null);
@@ -58,10 +65,6 @@ export function TeamPanel({ ownerId, me, members, error, onAdd, onRole, onRemove
       setLocalError(friendlyError(caught));
     }
   }
-
-  // Determine if the current user is a manager, to restrict the form.
-  const userMember = members.find((m) => m.uid === me);
-  const isCurrentUserManager = userMember?.role === "manager";
 
   return (
     <div className="stack">
@@ -116,8 +119,12 @@ export function TeamPanel({ ownerId, me, members, error, onAdd, onRole, onRemove
                       void changeRole(member, event.target.value as MemberRole)
                     }
                   >
-                    <option value="manager" disabled={isCurrentUserManager}>{ROLE_LABEL.manager}</option>
-                    <option value="staff" disabled={isCurrentUserManager}>{ROLE_LABEL.staff}</option>
+                    <option value="manager" disabled={isCurrentUserManager}>
+                      {ROLE_LABEL.manager}
+                    </option>
+                    <option value="staff" disabled={isCurrentUserManager}>
+                      {ROLE_LABEL.staff}
+                    </option>
                   </select>
                   <button
                     type="button"
@@ -132,36 +139,133 @@ export function TeamPanel({ ownerId, me, members, error, onAdd, onRole, onRemove
           </ul>
         )}
 
-        <form className="team__form" onSubmit={submit}>
-          <label className="field grow">
-            <span>Person's sign-in code</span>
-            <input
-              value={uid}
-              onChange={(event) => setUid(event.target.value)}
-              placeholder="Paste the id they send you"
-              maxLength={128}
-            />
-            <small className="muted small">
-              Ask them to sign up. Then ask them for the code shown under Owner
-              on this screen. Paste it here.
-            </small>
-          </label>
-          <label className="field">
-            <span>Role</span>
-            <select
-              value={role}
-              onChange={(event) => setRole(event.target.value as MemberRole)}
+        {/* Email invite form - primary */}
+        {isCurrentUserManager || ownerId === me ? (
+          <form
+            className="team__form"
+            onSubmit={async (event: FormEvent<HTMLFormElement>) => {
+              event.preventDefault();
+              const form = event.currentTarget;
+              const emailInput = form.elements.namedItem("inviteEmail") as HTMLInputElement | null;
+              const roleInput = form.elements.namedItem("inviteRole") as HTMLSelectElement | null;
+              const email = (emailInput?.value ?? "").trim();
+              const role = (roleInput?.value ?? "staff") as MemberRole;
+
+              if (!email) return setLocalError("Enter an email address.");
+              if (!email.includes("@"))
+                return setLocalError("Enter a valid email.");
+
+              setBusy(true);
+              setLocalError(null);
+              try {
+                if (onInvite) {
+                  await onInvite(email, role);
+                } else {
+                  // Fallback: add as member directly
+                  await onAdd(email, role);
+                }
+                // Reset form
+                if (emailInput) emailInput.value = "";
+                if (roleInput) roleInput.value = "staff";
+                setBusy(false);
+              } catch (caught) {
+                setLocalError(friendlyError(caught));
+                setBusy(false);
+              }
+            }}
+          >
+            <label className="field grow">
+              <span>Add by email</span>
+              <input
+                type="email"
+                name="inviteEmail"
+                placeholder="person@example.com"
+                maxLength={256}
+              />
+              <small className="muted small">
+                Invite a person by email. They'll join with the selected role after
+                signing in.
+              </small>
+            </label>
+
+            <label className="field">
+              <span>Role</span>
+              <select
+                name="inviteRole"
+                onChange={(event) =>
+                  setRole(event.target.value as MemberRole)
+                }
+              >
+                <option value="staff">Staff can only look</option>
+                {isCurrentUserManager ? null : (
+                  <option value="manager">Manager can change the shelf</option>
+                )}
+              </select>
+            </label>
+
+            <button className="btn btn--primary" type="submit" disabled={busy}>
+              {busy ? "Creating…" : "Invite by email"}
+            </button>
+          </form>
+        ) : null}
+
+        {/* "Add by sign-in code" secondary option */}
+        <div className="team__secondary-option">
+          <a
+            href="#"
+            onClick={(e) => {
+              e.preventDefault();
+              setUid("");
+              setLocalError(null);
+            }}
+          >
+            Add by sign-in code
+          </a>
+        </div>
+
+        {/* Pending invites list */}
+        {pendingInvites && pendingInvites.length > 0 && (isCurrentUserManager || ownerId === me) ? (
+          <div className="team__pending-list">
+            <h3>Pending invites</h3>
+            {pendingInvites.map((invite) => (
+              <div key={invite.id} className="team__pending-item">
+                <span>{invite.email}</span>
+                <span>{ROLE_LABEL[invite.role]}</span>
+                <button
+                  type="button"
+                  className="icon-btn icon-btn--small"
+                  onClick={() => {
+                    if (onCancelInvite) {
+                      onCancelInvite(invite.id);
+                    }
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="btn btn--danger"
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  for (const invite of pendingInvites) {
+                    if (onCancelInvite) {
+                      await onCancelInvite(invite.id);
+                    }
+                  }
+                  setBusy(false);
+                } catch (caught) {
+                  setLocalError(friendlyError(caught));
+                  setBusy(false);
+                }
+              }}
             >
-              <option value="staff">Staff can only look</option>
-              {isCurrentUserManager ? null : (
-                <option value="manager">Manager can change the shelf</option>
-              )}
-            </select>
-          </label>
-          <button className="btn btn--primary" type="submit" disabled={busy}>
-            {busy ? "Adding…" : "Add to team"}
-          </button>
-        </form>
+              Cancel selected
+            </button>
+          </div>
+        ) : null}
 
         {localError ?? error ? (
           <p className="alert alert--error">{localError ?? error}</p>
