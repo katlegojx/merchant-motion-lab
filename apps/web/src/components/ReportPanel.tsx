@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { buildReport } from "@refiner/contract";
 import { watchProductEvents, shownName, clockOf, VERB, SHOWS_AMOUNT } from "../data/productEvents";
 
@@ -52,35 +52,47 @@ export function ReportPanel({
     window.setTimeout(() => setCopied(null), 4000);
   }
 
-  // Watch product events for the change log (last 30 days)
-  const changeLog = useMemo(() => {
-    let events: string[] = [];
-    const unsubscribe = watchProductEvents((eventList) => {
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-      const recent = eventList.filter((e) => new Date(e.created_at) >= thirtyDaysAgo);
-      recent.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-      for (const event of recent) {
-        const time = clockOf(event.created_at);
-        const who = shownName(event);
-        const verb = VERB[event.action] ?? "changed";
-        const amount =
-          SHOWS_AMOUNT.includes(event.action) &&
-          typeof event.amount === "number" &&
-          Number.isFinite(event.amount)
-            ? `${String(event.amount)} × `
-            : "";
-        const fromTo = event.from_status && event.to_status
-          ? `from ${event.from_status} to ${event.to_status}`
-          : "";
-        const line = `${time}${who} ${verb} ${amount}${event.product_name} (${fromTo})`;
-        events.push(line);
-      }
+  // State for change log events
+  const [events, setEvents] = useState<ProductEvent[]>([]);
+  const [unsubscribe, setUnsubscribe] = useState<(() => void) | null>(null);
+
+  useEffect(() => {
+    const off = watchProductEvents((eventList) => {
+      setEvents(eventList);
     });
-    // Initial load
-    unsubscribe();
-    return events;
+    setUnsubscribe(off);
   }, [products, now, storeName, currency]);
+
+  // Cleanup subscription on unmount or deps change
+  useEffect(() => {
+    return () => {
+      if (unsubscribe) unsubscribe();
+    };
+  }, [unsubscribe]);
+
+  // Build the 30-day list from state, rebuild when events change
+  const changeLog = useMemo(() => {
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const recent = events
+      .filter((e) => new Date(e.created_at) >= thirtyDaysAgo)
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    return recent.map((event) => {
+      const time = clockOf(event.created_at);
+      const who = shownName(event);
+      const verb = VERB[event.action] ?? "changed";
+      const amount =
+        SHOWS_AMOUNT.includes(event.action) &&
+        typeof event.amount === "number" &&
+        Number.isFinite(event.amount)
+          ? `${String(event.amount)} × `
+          : "";
+      const fromTo = event.from_status && event.to_status
+        ? `from ${event.from_status} to ${event.to_status}`
+        : "";
+      return `${time}${who} ${verb} ${amount}${event.product_name} (${fromTo})`;
+    });
+  }, [events]);
 
   if (orderOpen) {
     return (
