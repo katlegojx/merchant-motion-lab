@@ -491,6 +491,7 @@ div.alert--error {
 }
 
 .brand p {
+  display: none;
   margin: 2px 0 0;
   font-size: var(--fs-micro);
   text-transform: uppercase;
