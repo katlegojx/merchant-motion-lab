@@ -123,10 +123,15 @@ export function ProductForm({
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [catalogueHint, setCatalogueHint] = useState<string | null>(null);
+  const [cataloguePending, setCataloguePending] = useState(false);
   const [photoPending, setPhotoPending] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const photoPickId = useRef(0);
+  const lastLookupBarcode = useRef("");
+  const nameFromLookup = useRef(false);
+  const sizeFromLookup = useRef(false);
 
   useEffect(() => {
     setForm(toForm(editing));
@@ -143,9 +148,90 @@ export function ProductForm({
     setScanning(false);
     setPhotoPending(false);
     setPhotoError(null);
+    setCatalogueHint(null);
+    setCataloguePending(false);
+    lastLookupBarcode.current = "";
+    nameFromLookup.current = false;
+    sizeFromLookup.current = false;
     // The lists are read once per edit; a new value is saved after the submit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
+
+  useEffect(() => {
+    const code = form.barcode.trim();
+    if (code.length < 8) {
+      lastLookupBarcode.current = "";
+      setCatalogueHint(null);
+      setCataloguePending(false);
+      return;
+    }
+    if (!/^\d{8,14}$/.test(code)) {
+      lastLookupBarcode.current = "";
+      return;
+    }
+    if (code === lastLookupBarcode.current) return;
+    lastLookupBarcode.current = code;
+
+    const controller = new AbortController();
+    setCataloguePending(true);
+    setCatalogueHint(null);
+    fetch("/api/product-lookup", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ barcode: code }),
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("lookup failed");
+        return response.json() as Promise<{
+          found?: boolean;
+          name?: string | null;
+          size?: string | null;
+        }>;
+      })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setCataloguePending(false);
+        if (!data?.found) {
+          setCatalogueHint(null);
+          return;
+        }
+        const hitName = typeof data.name === "string" ? data.name : "";
+        const hitSize = typeof data.size === "string" ? data.size : "";
+        if (hitName) {
+          setForm((current) => {
+            if (current.name.trim() !== "" && !nameFromLookup.current) {
+              return current;
+            }
+            nameFromLookup.current = true;
+            return { ...current, name: hitName };
+          });
+        }
+        if (hitSize) {
+          const currentSize =
+            sizePick === OTHER ? sizeNew.trim() : sizePick;
+          if (currentSize === "" || sizeFromLookup.current) {
+            sizeFromLookup.current = true;
+            if (sizes.includes(hitSize)) {
+              setSizePick(hitSize);
+              setSizeNew("");
+            } else {
+              setSizePick(OTHER);
+              setSizeNew(hitSize);
+            }
+          }
+        }
+        if (hitName) setCatalogueHint(`Found in catalogue: ${hitName}`);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setCataloguePending(false);
+        setCatalogueHint(null);
+      });
+    return () => controller.abort();
+    // The size list is read once per edit, so it is safe to read here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.barcode]);
 
   function set<K extends keyof FormState>(key: K, value: string) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -354,7 +440,10 @@ export function ProductForm({
           <span>Product name *</span>
           <input
             value={form.name}
-            onChange={(event) => set("name", event.target.value)}
+            onChange={(event) => {
+              nameFromLookup.current = false;
+              set("name", event.target.value);
+            }}
             placeholder="Clover Full Cream Milk"
             maxLength={120}
           />
@@ -364,7 +453,10 @@ export function ProductForm({
           <select
             value={sizePick}
             aria-label="Size"
-            onChange={(event) => setSizePick(event.target.value)}
+            onChange={(event) => {
+              sizeFromLookup.current = false;
+              setSizePick(event.target.value);
+            }}
           >
             <option value="">Pick a size</option>
             {sizes.map((value) => (
@@ -380,7 +472,10 @@ export function ProductForm({
               aria-label="New size"
               placeholder="500 ml"
               maxLength={40}
-              onChange={(event) => setSizeNew(event.target.value)}
+              onChange={(event) => {
+                sizeFromLookup.current = false;
+                setSizeNew(event.target.value);
+              }}
             />
           ) : null}
         </div>
@@ -578,6 +673,8 @@ export function ProductForm({
       ) : null}
 
       {error ? <p className="alert alert--error">{error}</p> : null}
+      {cataloguePending ? <p className="muted small">Looking up catalogue…</p> : null}
+      {catalogueHint ? <p className="muted small">{catalogueHint}</p> : null}
       {saved && !error ? (
         <p className="alert alert--ok">Product saved.</p>
       ) : null}
