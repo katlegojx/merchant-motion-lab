@@ -345,4 +345,20 @@ describe("cloud product writes", () => {
     expect(localProducts(storeId)[0]?.qty).toBe(4);
     expect(state.events).toHaveLength(0);
   });
+
+  it("stores an optional photo on the new row", async () => {
+    const { repository, storeId } = await setup();
+    const photo = "data:image/png;base64,AAAA";
+
+    await repository.createProduct(storeId, "uid_owner", {
+      ...INPUT,
+      photo,
+    });
+
+    const rows = localProducts(storeId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ name: "Test Rusks", photo });
+    expect(state.productInserts).toHaveLength(1);
+    expect(state.productInserts[0]).toMatchObject({ photo });
+  });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   isPlausibleBarcode,
   parseCalendarDate,
@@ -7,6 +7,7 @@ import {
 
 import type { Product } from "../data/types";
 import { friendlyError } from "../lib/errors";
+import { resizePhoto } from "../lib/photo";
 import { findBarcodeDuplicate, mergeInput } from "../lib/duplicates";
 import {
   DATE_CHOICES,
@@ -49,6 +50,7 @@ type FormState = {
   sell: string;
   expiry: string;
   note: string;
+  photo: string | null | undefined;
 };
 
 const BLANK: FormState = {
@@ -61,6 +63,7 @@ const BLANK: FormState = {
   sell: "",
   expiry: "",
   note: "",
+  photo: undefined,
 };
 
 function toForm(product: Product | null): FormState {
@@ -75,6 +78,7 @@ function toForm(product: Product | null): FormState {
     sell: String(product.sell),
     expiry: product.expiry,
     note: product.note,
+    photo: (product as Product & { photo?: string | null }).photo ?? undefined,
   };
 }
 
@@ -119,6 +123,10 @@ export function ProductForm({
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [photoPending, setPhotoPending] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const photoPickId = useRef(0);
 
   useEffect(() => {
     setForm(toForm(editing));
@@ -133,6 +141,8 @@ export function ProductForm({
     setError(null);
     setSaved(false);
     setScanning(false);
+    setPhotoPending(false);
+    setPhotoError(null);
     // The lists are read once per edit; a new value is saved after the submit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
@@ -166,6 +176,7 @@ export function ProductForm({
       sell: toNumber(form.sell),
       expiry: form.expiry,
       note: form.note,
+      photo: form.photo,
     };
   }
 
@@ -185,6 +196,38 @@ export function ProductForm({
     setCategoryNew("");
     setScanning(false);
     setError(null);
+  }
+
+  function openPhotoPicker() {
+    photoInputRef.current?.click();
+  }
+
+  function removePhoto() {
+    photoPickId.current += 1;
+    setPhotoPending(false);
+    setPhotoError(null);
+    setForm((current) => ({ ...current, photo: null }));
+    if (photoInputRef.current) photoInputRef.current.value = "";
+  }
+
+  async function handlePhotoFile(file: File | null) {
+    if (!file) return;
+    const pickId = ++photoPickId.current;
+    setPhotoError(null);
+    setPhotoPending(true);
+    try {
+      const resized = await resizePhoto(file);
+      if (pickId !== photoPickId.current) return;
+      setForm((current) => ({ ...current, photo: resized }));
+    } catch (caught) {
+      if (pickId !== photoPickId.current) return;
+      setPhotoError(
+        caught instanceof Error ? caught.message : "That photo could not be read.",
+      );
+    } finally {
+      if (pickId === photoPickId.current) setPhotoPending(false);
+    }
+    if (photoInputRef.current) photoInputRef.current.value = "";
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -465,6 +508,40 @@ export function ProductForm({
         </label>
       </div>
 
+      <div className="field field--wide">
+        <span>Photo</span>
+        {form.photo ? (
+          <img className="row-photo" src={form.photo} alt="Product photo preview" />
+        ) : (
+          <div className="row-photo row-photo--empty" aria-hidden="true" />
+        )}
+        <div className="form__actions">
+          {!form.photo ? (
+            <button type="button" className="btn btn--small" onClick={openPhotoPicker}>
+              Add photo
+            </button>
+          ) : (
+            <>
+              <button type="button" className="btn btn--small" onClick={openPhotoPicker}>
+                Change photo
+              </button>
+              <button type="button" className="btn btn--small btn--ghost" onClick={removePhoto}>
+                Remove photo
+              </button>
+            </>
+          )}
+        </div>
+        <input
+          ref={photoInputRef}
+          type="file"
+          accept="image/*"
+          aria-label="Photo"
+          onChange={(event) => void handlePhotoFile(event.target.files?.[0] ?? null)}
+        />
+        {photoPending ? <p>Reading photo...</p> : null}
+        {photoError ? <p className="alert alert--error">{photoError}</p> : null}
+      </div>
+
       {scanning ? <BarcodeScanner onDetected={acceptScan} /> : null}
 
       {duplicate && mergedPreview ? (
@@ -506,7 +583,7 @@ export function ProductForm({
       ) : null}
 
       <div className="form__actions">
-        <button className="btn btn--primary" type="submit" disabled={busy}>
+        <button className="btn btn--primary" type="submit" disabled={busy || photoPending}>
           {busy ? "Saving…" : "Save product"}
         </button>
         <button

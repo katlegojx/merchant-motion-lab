@@ -91,6 +91,9 @@ function inputOf(product: Product): ProductInput {
     sell: product.sell,
     expiry: product.expiry,
     note: product.note,
+    ...(((product as Product & { photo?: string }).photo)
+      ? { photo: (product as Product & { photo?: string }).photo as string }
+      : {}),
   };
 }
 

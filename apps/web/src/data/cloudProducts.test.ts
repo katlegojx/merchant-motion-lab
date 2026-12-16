@@ -66,4 +66,36 @@ describe("cloud products", () => {
     });
     expect("store_id" in fields).toBe(false);
   });
+
+  it("leaves photo out when it is undefined", () => {
+    const fields = rowFields({
+      barcode: "",
+      name: "Milk",
+      size: "",
+      category: "",
+      qty: 1,
+      buy: 0,
+      sell: 0,
+      expiry: "",
+      note: "",
+      photo: undefined,
+    });
+    expect(Object.prototype.hasOwnProperty.call(fields, "photo")).toBe(false);
+  });
+
+  it("clears photo when it is null", () => {
+    const fields = rowFields({
+      barcode: "",
+      name: "Milk",
+      size: "",
+      category: "",
+      qty: 1,
+      buy: 0,
+      sell: 0,
+      expiry: "",
+      note: "",
+      photo: null,
+    });
+    expect(fields).toMatchObject({ photo: null });
+  });
 });
