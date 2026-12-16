@@ -3132,6 +3132,25 @@ fieldset.field > legend {
   font-variant-numeric: tabular-nums;
 }
 
+/* One-time Telegram link code, large and spaced so it is easy to read out. */
+.telegram-code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2, 12px);
+}
+
+.telegram-code__value {
+  font-family: var(--font-mono);
+  font-size: calc(var(--fs-num) * 0.9);
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
 /* ------------------------------------------------------------ this shift */
 
 /* One progress line above the spine: the day's three jobs, each with a tick. */
