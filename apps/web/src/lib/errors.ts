@@ -28,6 +28,10 @@ const PLAIN: [RegExp, string][] = [
     /unauthenticated|auth\/|sign in again/i,
     "Your sign-in has ended. Sign in again.",
   ],
+  [
+    /column .* does not exist|schema cache|could not find/i,
+    "The shop data could not be read because the app and the shop database do not match. Ask the owner to update the app.",
+  ],
 ];
 
 export function friendlyError(error: unknown): string {

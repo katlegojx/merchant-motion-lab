@@ -509,16 +509,16 @@ export function createCloudRepository(
       const supabase = getSupabase();
       let active = true;
       const load = async () => {
-        const { data, error } = await supabase.from("store_members").select("user_id, role, added_by, created_at").eq("store_id", storeId);
+        const { data, error } = await supabase.from("store_members").select("user_id, role, created_at").eq("store_id", storeId);
         if (error) {
           if (active) onError(new Error(error.message));
           return;
         }
-        const members = ((data ?? []) as Array<{user_id:string;role:string;added_by?:string;created_at?:string}>).map((m) => ({
+        const members = ((data ?? []) as Array<{user_id:string;role:string;created_at?:string}>).map((m) => ({
           id: m.user_id,
           uid: m.user_id,
           role: m.role,
-          addedBy: m.added_by ?? "",
+          addedBy: "",
           createdAt: m.created_at ?? "",
           schemaVersion: 4 as const,
           updatedAt: m.created_at ?? "",

@@ -112,7 +112,8 @@ export function TeamPanel({
                 <div>
                   <strong>{member.uid === me ? "You" : member.uid}</strong>
                   <small>
-                    {ROLE_LABEL[member.role]} · added by {member.addedBy}
+                    {ROLE_LABEL[member.role]}
+                    {member.addedBy ? ` · added by ${member.addedBy}` : ""}
                   </small>
                 </div>
                 <div className="team__actions">
