@@ -102,10 +102,10 @@ const PLAN_COLUMNS = "store_id, plan_json, updated_at";
 /**
  * The shop's shelf in `public.products`, with a copy on this phone.
  *
- * Every write lands on the phone first and the cloud second. If the cloud says
- * no, the line stays and the app says so; the person's work is never lost, and
- * a cloud row is never deleted — a cleared line gets `status = trashed`.
- * The writes also add one row to the shop's log in `product_events`.
+ * A product add or count awaits the cloud first, so a failed write leaves no
+ * false row or count. A cloud row is never deleted — a cleared line gets
+ * `status = trashed`. The writes also add one row to the shop's log in
+ * `product_events`.
  */
 export function createCloudRepository(
   uid: string,
@@ -273,70 +273,65 @@ export function createCloudRepository(
 
     async createProduct(storeId, createdBy, input) {
       const clean = normaliseProductInput(input);
+      if (!clean.name) throw new Error("Give the product a name.");
       const product: Product = {
         ...createStoreProduct(clean, { createdBy: createdBy || uid, now: nowIso() }),
         id: newId(),
       };
-      // The phone keeps the line first, so a failed cloud write loses nothing.
+      // Await the cloud write first, so a failure leaves no false row.
+      await insertRow(product.id, clean, createdBy);
       await local.restoreProduct(storeId, product);
-      try {
-        await insertRow(product.id, clean, createdBy);
-        clearPending(product.id);
+      clearPending(product.id);
+      await log(
+        "add",
+        product.id,
+        clean.name,
+        null,
+        CLOUD_STATUS_IN_STOCK,
+        clean.qty,
+      );
+    },
+
+    async updateProduct(storeId, product, input) {
+      const clean = normaliseProductInput(input);
+      if (!clean.name) throw new Error("Give the product a name.");
+      // Await the cloud write first, so a failure leaves the old count in place.
+      const touched = await updateRow(product.id, clean);
+      // A line the cloud never got is inserted now instead of failing again.
+      if (!touched) await insertRow(product.id, clean, product.createdBy);
+      await local.updateProduct(storeId, product, clean);
+      clearPending(product.id);
+
+      // One log row per kind of change, so a count and a new date both show.
+      if (clean.qty !== product.qty) {
         await log(
-          "add",
+          "count",
           product.id,
           clean.name,
           null,
           CLOUD_STATUS_IN_STOCK,
           clean.qty,
         );
-      } catch (caught) {
-        await report(caught, product.id);
       }
-    },
-
-    async updateProduct(storeId, product, input) {
-      const clean = normaliseProductInput(input);
-      await local.updateProduct(storeId, product, clean);
-      try {
-        const touched = await updateRow(product.id, clean);
-        // A line the cloud never got is inserted now instead of failing again.
-        if (!touched) await insertRow(product.id, clean, product.createdBy);
-        clearPending(product.id);
-
-        // One log row per kind of change, so a count and a new date both show.
-        if (clean.qty !== product.qty) {
-          await log(
-            "count",
-            product.id,
-            clean.name,
-            null,
-            CLOUD_STATUS_IN_STOCK,
-            clean.qty,
-          );
-        }
-        if (clean.expiry !== product.expiry) {
-          await log(
-            "date",
-            product.id,
-            clean.name,
-            null,
-            CLOUD_STATUS_IN_STOCK,
-            clean.qty,
-          );
-        }
-        if (clean.sell !== product.sell) {
-          await log(
-            "markdown",
-            product.id,
-            clean.name,
-            null,
-            CLOUD_STATUS_IN_STOCK,
-            clean.qty,
-          );
-        }
-      } catch (caught) {
-        await report(caught, product.id);
+      if (clean.expiry !== product.expiry) {
+        await log(
+          "date",
+          product.id,
+          clean.name,
+          null,
+          CLOUD_STATUS_IN_STOCK,
+          clean.qty,
+        );
+      }
+      if (clean.sell !== product.sell) {
+        await log(
+          "markdown",
+          product.id,
+          clean.name,
+          null,
+          CLOUD_STATUS_IN_STOCK,
+          clean.qty,
+        );
       }
     },
 

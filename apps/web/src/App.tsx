@@ -943,8 +943,6 @@ export default function App() {
       offerUndo(`${product.name}: ${String(qty)} units.`, () =>
         repository.restoreProduct(storeId, product),
       );
-    } catch (caught) {
-      setError(friendlyError(caught));
     } finally {
       setSheetBusy(false);
     }
@@ -1458,7 +1456,7 @@ export default function App() {
             }
             usage={usageFor(countSaves, sheet.product.id, now)}
             busy={sheetBusy}
-            onSave={(count, expiry) => void saveCount(sheet.product, count, expiry)}
+            onSave={(count, expiry) => saveCount(sheet.product, count, expiry)}
             onPrintTag={() => {
               setSheet(null);
               setTagsFor(sheet.product.id);

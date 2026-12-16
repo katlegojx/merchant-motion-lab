@@ -422,6 +422,7 @@ export function ProductForm({
               value={form.sell}
               onChange={(event) => set("sell", event.target.value)}
               placeholder="21.99"
+              aria-label="Shelf price"
             />
           )}
         </div>

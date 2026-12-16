@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import type { MarkdownRecord, Product } from "../data/types";
 import { countFromText, stepCount } from "../lib/count";
+import { friendlyError } from "../lib/errors";
 import {
   DATE_CHOICES,
   chipFor,
@@ -22,7 +23,7 @@ type Props = {
   /** What the count history says about use, from this phone. */
   usage: Usage;
   busy: boolean;
-  onSave: (count: number, expiry: string) => void;
+  onSave: (count: number, expiry: string) => Promise<void>;
   /** Open the print view with this line's tag. */
   onPrintTag: () => void;
   onClose: () => void;
@@ -49,12 +50,22 @@ export function CountSheet({
 }: Props) {
   const [text, setText] = useState(String(product.qty));
   const [expiry, setExpiry] = useState(product.expiry);
+  const [error, setError] = useState<string | null>(null);
   const count = countFromText(text);
   const chip = chipFor(expiry, now);
   const changed = count !== product.qty || expiry !== product.expiry;
   const saving = markdown
     ? savingText(markdown.oldSell, markdown.newSell, currency)
     : null;
+
+  async function save() {
+    setError(null);
+    try {
+      await onSave(count, expiry);
+    } catch (caught) {
+      setError(friendlyError(caught));
+    }
+  }
 
   return (
     <Sheet
@@ -167,10 +178,16 @@ export function CountSheet({
           ) : null}
         </fieldset>
 
+        {error ? (
+          <p className="alert alert--error" role="alert">
+            {error}
+          </p>
+        ) : null}
+
         <button
           type="button"
           className="btn btn--primary"
-          onClick={() => onSave(count, expiry)}
+          onClick={() => void save()}
           disabled={busy || !changed}
         >
           Save count
