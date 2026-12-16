@@ -5,6 +5,7 @@ import { TAB_LABEL, type Tab } from "../lib/tabs";
 import {
   AddIcon,
   PlanogramIcon,
+  ProgressIcon,
   ReportIcon,
   SettingsIcon,
   StockIcon,
@@ -20,6 +21,7 @@ const ICONS: Record<Tab, Icon> = {
   planogram: PlanogramIcon,
   add: AddIcon,
   report: ReportIcon,
+  progress: ProgressIcon,
   team: TeamIcon,
   settings: SettingsIcon,
 };

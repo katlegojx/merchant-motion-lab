@@ -5,6 +5,7 @@ export const TAB_IDS = [
   "planogram",
   "add",
   "report",
+  "progress",
   "team",
   "settings",
 ] as const;
@@ -17,6 +18,7 @@ export const TAB_LABEL: Record<Tab, string> = {
   planogram: "Planogram",
   add: "Add",
   report: "Report",
+  progress: "Progress",
   team: "Team",
   settings: "Settings",
 };
