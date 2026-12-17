@@ -164,7 +164,12 @@ export function StockTable({
               : "No lines match this view. Clear the search, or pick All lines."}
           </p>
         ) : (
-          <div className="table-wrap table-wrap--stack">
+          <div
+            className="table-wrap table-wrap--stack stock-scroll"
+            tabIndex={0}
+            role="region"
+            aria-label="Stock list, scrollable"
+          >
             <table>
               <thead>
                 <tr>
