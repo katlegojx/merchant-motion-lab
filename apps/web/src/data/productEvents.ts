@@ -1,3 +1,4 @@
+import { readWithSession } from "../lib/backgroundRead";
 import { getSupabase } from "../lib/supabase";
 
 /** The six things the shop's log records. */
@@ -50,18 +51,21 @@ export function watchProductEvents(
   let active = true;
 
   const load = async () => {
-    try {
-      const { data, error } = await getSupabase()
-        .from("product_events")
-        .select(COLUMNS)
-        .order("created_at", { ascending: false })
-        .limit(20);
-      if (error) throw new Error(error.message);
-      if (active) onData((data ?? []) as ProductEvent[]);
-    } catch (caught) {
-      console.warn("[refiner] event read failed", caught);
-      if (active) onError();
+    const result = await readWithSession<ProductEvent[]>(
+      "product_events",
+      (supabase) =>
+        supabase
+          .from("product_events")
+          .select(COLUMNS)
+          .order("created_at", { ascending: false })
+          .limit(20),
+    );
+    if (!result.ok) {
+      console.warn("[refiner] event read failed", result.failure.error);
+      if (active && result.failure.kind !== "session") onError();
+      return;
     }
+    if (active) onData(result.data ?? []);
   };
 
   const listener = () => void load();

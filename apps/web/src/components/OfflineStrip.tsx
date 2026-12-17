@@ -2,6 +2,8 @@ type Props = {
   offline: boolean;
   pending: number;
   mode: "firestore" | "local";
+  /** True while a background read is failing and retrying quietly. */
+  readTrouble?: boolean;
 };
 
 /**
@@ -11,8 +13,22 @@ type Props = {
  * With Firebase, writes made offline are held by the data layer and sent when
  * the network returns; until then the strip says plainly what is happening.
  */
-export function OfflineStrip({ offline, pending, mode }: Props) {
-  if (!offline) return null;
+export function OfflineStrip({
+  offline,
+  pending,
+  mode,
+  readTrouble = false,
+}: Props) {
+  if (!offline && !readTrouble) return null;
+
+  if (!offline) {
+    return (
+      <div className="offline" role="status">
+        <span className="dot dot--warn" aria-hidden="true" />
+        <span>Some shop data is slow to load. Trying again in the background.</span>
+      </div>
+    );
+  }
 
   const saved =
     mode === "local"

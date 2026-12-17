@@ -70,7 +70,7 @@ import type {
   WasteRecord,
 } from "./data/types";
 import { mergeInput } from "./lib/duplicates";
-import { friendlyError } from "./lib/errors";
+import { createErrorLanes } from "./lib/errorLanes";
 import { formatMoney } from "./lib/format";
 import { usageFor } from "./lib/order";
 import {
@@ -212,6 +212,23 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("today");
   const [editing, setEditing] = useState<Product | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Background reads that are failing right now, shown in the quiet strip. */
+  const [readProblems, setReadProblems] = useState<Record<string, boolean>>({});
+  const lanes = useMemo(
+    () =>
+      createErrorLanes({
+        banner: (line) => setError(line),
+        quiet: (label, failing) =>
+          setReadProblems((current) => {
+            if (Boolean(current[label]) === failing) return current;
+            const next = { ...current };
+            if (failing) next[label] = true;
+            else delete next[label];
+            return next;
+          }),
+      }),
+    [],
+  );
   const [notice, setNotice] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -312,6 +329,7 @@ export default function App() {
       .listStores(session.uid)
       .then((list) => {
         if (cancelled) return;
+        lanes.backgroundOk("stores");
         setStores(list);
         setStoreId((current) =>
           current && list.some((entry) => entry.id === current)
@@ -322,13 +340,13 @@ export default function App() {
       .catch((caught) => {
         if (cancelled) return;
         setStores([]);
-        setError(friendlyError(caught));
+        lanes.background("stores")(caught);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [repository, session]);
+  }, [repository, session, lanes]);
 
   // Load pending invites for owner/manager when a store is open.
   useEffect(() => {
@@ -342,12 +360,13 @@ export default function App() {
       try {
         if (!repository.listPendingInvites) return;
         const invites = await repository.listPendingInvites(storeId);
+        lanes.backgroundOk("invites");
         setPendingInvites(invites);
       } catch (caught) {
-        console.warn("[refiner] failed to load pending invites", caught);
+        lanes.background("invites")(caught);
       }
     })();
-  }, [repository, storeId, session, members, store]);
+  }, [repository, storeId, session, members, store, lanes]);
 
   /* ------------------------------------------------- live store data */
 
@@ -359,42 +378,62 @@ export default function App() {
       setWaste([]);
       setMarkdowns([]);
       setPlan(null);
+      setReadProblems({});
       return;
     }
 
     setEditing(null);
     setProductsLoaded(false);
-    const offStore = repository.watchStore(storeId, setStore, (caught) =>
-      setError(friendlyError(caught)),
+    setReadProblems({});
+    const offStore = repository.watchStore(
+      storeId,
+      (next) => {
+        lanes.backgroundOk("store");
+        setStore(next);
+      },
+      lanes.background("store"),
     );
     const offMembers = repository.watchMembers(
       storeId,
-      setMembers,
-      (caught) => setError(friendlyError(caught)),
+      (list) => {
+        lanes.backgroundOk("members");
+        setMembers(list);
+      },
+      lanes.background("members"),
     );
     const offProducts = repository.watchProducts(
       storeId,
       (list) => {
+        lanes.backgroundOk("products");
         setProducts(list);
         setProductsLoaded(true);
       },
-      (caught) => setError(friendlyError(caught)),
+      lanes.background("products"),
     );
 
     const offWaste = repository.watchWaste(
       storeId,
-      setWaste,
-      (caught) => setError(friendlyError(caught)),
+      (list) => {
+        lanes.backgroundOk("waste");
+        setWaste(list);
+      },
+      lanes.background("waste"),
     );
     const offMarkdowns = repository.watchMarkdowns(
       storeId,
-      setMarkdowns,
-      (caught) => setError(friendlyError(caught)),
+      (list) => {
+        lanes.backgroundOk("markdowns");
+        setMarkdowns(list);
+      },
+      lanes.background("markdowns"),
     );
     const offPlan = repository.watchPlanogram(
       storeId,
-      setPlan,
-      (caught) => setError(friendlyError(caught)),
+      (next) => {
+        lanes.backgroundOk("planogram");
+        setPlan(next);
+      },
+      lanes.background("planogram"),
     );
 
     return () => {
@@ -405,7 +444,7 @@ export default function App() {
       offMarkdowns();
       offPlan();
     };
-  }, [repository, storeId]);
+  }, [repository, storeId, lanes]);
 
   const role = store && session ? roleFor(store, session.uid, members) : null;
 
@@ -673,7 +712,7 @@ export default function App() {
       await action.run();
       setNotice("Put back exactly as it was.");
     } catch (caught) {
-      setError(friendlyError(caught));
+      lanes.action(caught);
     }
   }
 
@@ -697,7 +736,7 @@ export default function App() {
       setNameStep(personName.trim() === "");
       setTab("add");
     } catch (caught) {
-      setError(friendlyError(caught));
+      lanes.action(caught);
     } finally {
       setCreating(false);
     }
@@ -754,7 +793,7 @@ export default function App() {
         repository.restoreProduct(storeId, product),
       );
     } catch (caught) {
-      setError(friendlyError(caught));
+      lanes.action(caught);
     }
   }
 
@@ -857,7 +896,7 @@ export default function App() {
       await repository.savePlanogram(storeId, next);
       noteChange();
     } catch (caught) {
-      setError(friendlyError(caught));
+      lanes.action(caught);
     }
   }
 
@@ -905,7 +944,7 @@ export default function App() {
         },
       );
     } catch (caught) {
-      setError(friendlyError(caught));
+      lanes.action(caught);
     } finally {
       setSheetBusy(false);
     }
@@ -980,7 +1019,7 @@ export default function App() {
       );
       if (andPrint) setTagsFor(product.id);
     } catch (caught) {
-      setError(friendlyError(caught));
+      lanes.action(caught);
     } finally {
       setSheetBusy(false);
     }
@@ -1031,6 +1070,7 @@ export default function App() {
       setTab("today");
     setNotice(null);
     setError(null);
+    setReadProblems({});
     setUndo(null);
     setDoneTasks([]);
     setTip(null);
@@ -1168,6 +1208,7 @@ export default function App() {
         offline={offline}
         pending={pendingChanges}
         mode={session.mode}
+        readTrouble={Object.keys(readProblems).length > 0}
       />
 
       {!noStoresYet && !nameStep ? (

@@ -4,6 +4,7 @@ import {
   type ProductInput,
 } from "@refiner/contract";
 
+import { readWithSession } from "../lib/backgroundRead";
 import { getSupabase } from "../lib/supabase";
 import {
   CLOUD_STATUS_IN_STOCK,
@@ -146,15 +147,15 @@ export function createCloudRepository(
     }
   }
 
-  /** Fetch the planogram from Supabase. */
-  async function fetchPlanogram(storeId: string): Promise<any> {
-    const { data, error } = await getSupabase()
-      .from("planogram")
-      .select(PLAN_COLUMNS)
-      .eq("store_id", storeId)
-      .maybeSingle();
-    if (error) throw error;
-    return data; // { store_id, plan_json, updated_at } or null when shop has no planogram row yet
+  /** Read the planogram through the session-gated background read lane. */
+  async function fetchPlanogram(storeId: string) {
+    return readWithSession<any>("planogram", (supabase) =>
+      supabase
+        .from("planogram")
+        .select(PLAN_COLUMNS)
+        .eq("store_id", storeId)
+        .maybeSingle(),
+    );
   }
 
   /** Save the planogram to Supabase. */
@@ -166,11 +167,11 @@ export function createCloudRepository(
   }
 
   async function fetchRows(): Promise<ProductRow[]> {
-    const { data, error } = await getSupabase()
-      .from("products")
-      .select(ROW_COLUMNS);
-    if (error) throw new Error(error.message);
-    return (data ?? []) as ProductRow[];
+    const result = await readWithSession<ProductRow[]>("products", (supabase) =>
+      supabase.from("products").select(ROW_COLUMNS),
+    );
+    if (!result.ok) throw result.failure.error;
+    return result.data ?? [];
   }
 
   async function insertRow(
@@ -209,12 +210,14 @@ export function createCloudRepository(
   async function syncFromCloud(
     storeId: string,
     current: () => Product[],
+    onError?: (error: Error) => void,
   ): Promise<void> {
     let rows: ProductRow[];
     try {
       rows = await fetchRows();
     } catch (caught) {
       console.warn("[refiner] cloud read failed", caught);
+      onError?.(caught instanceof Error ? caught : new Error(String(caught)));
       return;
     }
 
@@ -268,7 +271,7 @@ export function createCloudRepository(
         },
         onError,
       );
-      void syncFromCloud(storeId, () => latest).catch((caught: unknown) => {
+      void syncFromCloud(storeId, () => latest, onError).catch((caught: unknown) => {
         console.warn("[refiner] cloud sync failed", caught);
       });
       return offLocal;
@@ -383,26 +386,40 @@ export function createCloudRepository(
     },
 
     watchPlanogram(storeId: string, onData: (plan: any) => void, onError: (err: Error) => void) {
+      let active = true;
       let latestPlan: any = null;
-      const offFirestore = fetchPlanogram(storeId).then((planogram) => {
-        latestPlan = planogram ? planogram.plan_json : null;
-        onData(latestPlan);
-      }).catch((err) => {
-        onError(err instanceof Error ? err : new Error("Unreadable planogram."));
-      });
-      // Fall back to phone copy if Firestore has no planogram row yet
+      let retryTimer: number | null = null;
+      let attempt = 0;
+      const load = async () => {
+        const result = await fetchPlanogram(storeId);
+        if (!active) return;
+        if (result.ok) {
+          attempt = 0;
+          latestPlan = result.data ? result.data.plan_json : null;
+          onData(latestPlan);
+          return;
+        }
+        if (result.failure.kind !== "session") onError(result.failure.error);
+        // A 403 is a permission refusal, not a reason to retry.
+        if (result.failure.kind === "forbidden") return;
+        const delay = [2000, 4000, 8000][Math.min(attempt, 2)] ?? 8000;
+        attempt += 1;
+        retryTimer = window.setTimeout(() => void load(), delay);
+      };
+      void load();
+      // Fall back to phone copy if the cloud has no planogram row yet.
       const offLocal = local.watchPlanogram(storeId, (list) => {
         if (latestPlan !== null) onData(latestPlan);
         else onData(list);
       }, onError);
-      // When Firestore recovers, switch back to it after 5 seconds
+      // When the cloud read has had time to answer, switch to it.
       const timer = window.setTimeout(() => {
         offLocal();
       }, 5000);
-      // Return unsubscribe function to stop listening
       return () => {
+        active = false;
         window.clearTimeout(timer);
-        offFirestore.catch(() => {});
+        if (retryTimer !== null) window.clearTimeout(retryTimer);
         offLocal();
       };
     },
@@ -475,22 +492,35 @@ export function createCloudRepository(
 
     /** List all pending invites for a store */
     async listPendingInvites(storeId: string): Promise<Array<{ id: string; storeId: string; email: string; role: "manager" | "staff"; invitedBy: string; createdAt: string; acceptedAt: string | null; acceptedBy: string | null }>> {
-      const { data, error } = await getSupabase()
-        .from("team_invites")
-        .select("id, store_id, email, role, invited_by, created_at, accepted_at, accepted_by")
-        .eq("store_id", storeId)
-        .is("accepted_at", null);
-      if (error) throw error;
-      return (data ?? []).map((invite) => ({
+      const result = await readWithSession<
+        Array<{
+          id: string;
+          store_id: string;
+          email: string;
+          role: "manager" | "staff";
+          invited_by: string;
+          created_at: string;
+          accepted_at: string | null;
+          accepted_by: string | null;
+        }>
+      >("team_invites", (supabase) =>
+        supabase
+          .from("team_invites")
+          .select("id, store_id, email, role, invited_by, created_at, accepted_at, accepted_by")
+          .eq("store_id", storeId)
+          .is("accepted_at", null),
+      );
+      if (!result.ok) throw result.failure.error;
+      return (result.data ?? []).map((invite) => ({
         id: invite.id,
         storeId: invite.store_id,
         email: invite.email,
-        role: invite.role as "manager" | "staff",
+        role: invite.role,
         invitedBy: invite.invited_by,
         createdAt: invite.created_at,
         acceptedAt: invite.accepted_at,
         acceptedBy: invite.accepted_by,
-      })) as Array<{ id: string; storeId: string; email: string; role: "manager" | "staff"; invitedBy: string; createdAt: string; acceptedAt: string | null; acceptedBy: string | null }>;
+      }));
     },
 
     /** Cancel a pending invite */
@@ -504,15 +534,30 @@ export function createCloudRepository(
 
     watchMembers(storeId: string, onData: (members: Member[]) => void, onError: (err: Error) => void) {
       let latestMembers: Member[] = [];
-      const supabase = getSupabase();
       let active = true;
+      let retryTimer: number | null = null;
+      let attempt = 0;
       const load = async () => {
-        const { data, error } = await supabase.from("store_members").select("user_id, role, created_at").eq("store_id", storeId);
-        if (error) {
-          if (active) onError(new Error(error.message));
+        const result = await readWithSession<
+          Array<{ user_id: string; role: string; created_at?: string }>
+        >("store_members", (supabase) =>
+          supabase
+            .from("store_members")
+            .select("user_id, role, created_at")
+            .eq("store_id", storeId),
+        );
+        if (!active) return;
+        if (!result.ok) {
+          if (result.failure.kind !== "session") onError(result.failure.error);
+          // A 403 is a permission refusal. Show the quiet strip; do not retry.
+          if (result.failure.kind === "forbidden") return;
+          const delay = [2000, 4000, 8000][Math.min(attempt, 2)] ?? 8000;
+          attempt += 1;
+          retryTimer = window.setTimeout(() => void load(), delay);
           return;
         }
-        const members = ((data ?? []) as Array<{user_id:string;role:string;created_at?:string}>).map((m) => ({
+        attempt = 0;
+        const members = (result.data ?? []).map((m) => ({
           id: m.user_id,
           uid: m.user_id,
           role: m.role,
@@ -521,11 +566,11 @@ export function createCloudRepository(
           schemaVersion: 4 as const,
           updatedAt: m.created_at ?? "",
         })) as Member[];
-        latestMembers = members.sort((a,b)=>a.role.localeCompare(b.role));
+        latestMembers = members.sort((a, b) => a.role.localeCompare(b.role));
         if (active) onData(latestMembers);
       };
       void load();
-      const timer = window.setInterval(()=>void load(), 30000);
+      const timer = window.setInterval(() => void load(), 30000);
       const offLocal = local.watchMembers(storeId, (list) => {
         if (latestMembers.length > 0) onData(latestMembers);
         else onData(list);
@@ -533,6 +578,7 @@ export function createCloudRepository(
       return () => {
         active = false;
         window.clearInterval(timer);
+        if (retryTimer !== null) window.clearTimeout(retryTimer);
         offLocal();
       };
     },
