@@ -390,13 +390,20 @@ export function createCloudRepository(
       let latestPlan: any = null;
       let retryTimer: number | null = null;
       let attempt = 0;
+      let lastEmitted = "";
+      const emit = (plan: any) => {
+        const key = JSON.stringify(plan);
+        if (key === lastEmitted) return;
+        lastEmitted = key;
+        onData(plan);
+      };
       const load = async () => {
         const result = await fetchPlanogram(storeId);
         if (!active) return;
         if (result.ok) {
           attempt = 0;
           latestPlan = result.data ? result.data.plan_json : null;
-          onData(latestPlan);
+          emit(latestPlan);
           return;
         }
         if (result.failure.kind !== "session") onError(result.failure.error);
@@ -408,9 +415,9 @@ export function createCloudRepository(
       };
       void load();
       // Fall back to phone copy if the cloud has no planogram row yet.
+      // Local writes from other collections must not look like a recovery.
       const offLocal = local.watchPlanogram(storeId, (list) => {
-        if (latestPlan !== null) onData(latestPlan);
-        else onData(list);
+        emit(latestPlan !== null ? latestPlan : list);
       }, onError);
       // When the cloud read has had time to answer, switch to it.
       const timer = window.setTimeout(() => {
@@ -571,9 +578,17 @@ export function createCloudRepository(
       };
       void load();
       const timer = window.setInterval(() => void load(), 30000);
+      // Local writes from other collections must not look like a recovery.
+      let lastLocal = "";
       const offLocal = local.watchMembers(storeId, (list) => {
-        if (latestMembers.length > 0) onData(latestMembers);
-        else onData(list);
+        if (latestMembers.length > 0) {
+          onData(latestMembers);
+          return;
+        }
+        const key = JSON.stringify(list);
+        if (key === lastLocal) return;
+        lastLocal = key;
+        onData(list);
       }, onError);
       return () => {
         active = false;

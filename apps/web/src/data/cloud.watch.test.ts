@@ -15,6 +15,7 @@ vi.mock("../lib/supabase", () => ({
 }));
 
 import { createCloudRepository } from "./cloud";
+import { createLocalRepository } from "./local";
 
 class MemoryStorage {
   private readonly map = new Map<string, string>();
@@ -107,14 +108,21 @@ describe("background watchers with a forced 403", () => {
 
     const stop = repository.watchMembers(
       "store-1",
-      () => {},
+      () => lanes.backgroundOk("members"),
       lanes.background("members"),
     );
+    await settle();
+    expect(quiet).toHaveBeenCalledWith("members", true);
+    quiet.mockClear();
+
+    // A local write from another collection must not clear the quiet failure.
+    const other = createLocalRepository({ seed: false });
+    await other.createStore("uid_other", "Other shop");
     await settle();
     stop();
 
     expect(banner).not.toHaveBeenCalled();
-    expect(quiet).toHaveBeenCalledWith("members", true);
+    expect(quiet).not.toHaveBeenCalledWith("members", false);
     expect(hoisted.auth.getSession).toBe(1);
     expect(hoisted.auth.refresh).toBe(0);
     expect(hoisted.tables.filter((table) => table === "store_members")).toHaveLength(1);
