@@ -1,11 +1,33 @@
+import { useCallback, useEffect, useRef } from "react";
 import { useBarcodeScanner } from "../lib/scanner";
 
 type Props = {
   onDetected: (code: string) => void;
+  /** Start the camera by itself when the scanner mounts (the scan pop-up). */
+  autoStart?: boolean;
 };
 
-export function BarcodeScanner({ onDetected }: Props) {
-  const { videoRef, status, message, start, stop } = useBarcodeScanner(onDetected);
+export function BarcodeScanner({ onDetected, autoStart = false }: Props) {
+  // Keep the latest callback without restarting the camera on every render.
+  const onDetectedRef = useRef(onDetected);
+  onDetectedRef.current = onDetected;
+  const handleDetected = useCallback((code: string) => {
+    onDetectedRef.current(code);
+  }, []);
+
+  const { videoRef, status, message, start, stop } =
+    useBarcodeScanner(handleDetected);
+
+  // The timer keeps StrictMode's double effect from starting two streams.
+  // Closing the pop-up clears a pending start; the hook's own cleanup stops a
+  // stream that is already live or still resolving.
+  useEffect(() => {
+    if (!autoStart) return;
+    const id = window.setTimeout(() => {
+      void start();
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [autoStart, start]);
 
   const live = status === "scanning";
   const starting = status === "starting";

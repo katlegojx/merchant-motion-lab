@@ -89,5 +89,8 @@ describe("mergeInput", () => {
     expect(mergeInput(product({ qty: 99_999 }), input({ qty: 10 })).qty).toBe(
       100_000,
     );
+    expect(mergeInput(product({ qty: 60_000 }), input({ qty: 50_000 })).qty).toBe(
+      100_000,
+    );
   });
 });

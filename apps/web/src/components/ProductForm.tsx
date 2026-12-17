@@ -16,7 +16,7 @@ import {
   isDateMissing,
 } from "../lib/dates";
 import { formatMoney, shortDate } from "../lib/format";
-import { BarcodeScanner } from "./BarcodeScanner";
+import { ExistingProductSheet, ScanSheet } from "./ProductPopups";
 import { ScanIcon } from "./icons";
 
 /** The last choice in both pick-lists: type a value that is not there yet. */
@@ -123,11 +123,17 @@ export function ProductForm({
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [existingHit, setExistingHit] = useState<Product | null>(null);
   const [catalogueHint, setCatalogueHint] = useState<string | null>(null);
   const [cataloguePending, setCataloguePending] = useState(false);
   const [photoPending, setPhotoPending] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const barcodeInputRef = useRef<HTMLInputElement>(null);
+  const scanTriggerRef = useRef<HTMLElement | null>(null);
+  // True once a scan is accepted or the pop-up is closing: one detection only.
+  const scanLock = useRef(false);
   const photoPickId = useRef(0);
   const lastLookupBarcode = useRef("");
   const nameFromLookup = useRef(false);
@@ -146,6 +152,9 @@ export function ProductForm({
     setError(null);
     setSaved(false);
     setScanning(false);
+    setScanError(null);
+    setExistingHit(null);
+    scanLock.current = true;
     setPhotoPending(false);
     setPhotoError(null);
     setCatalogueHint(null);
@@ -241,14 +250,40 @@ export function ProductForm({
   const categoryValue =
     categoryPick === OTHER ? categoryNew.trim() : categoryPick;
 
+  function openScan(trigger: HTMLElement | null) {
+    scanTriggerRef.current = trigger;
+    scanLock.current = false;
+    setScanError(null);
+    setScanning(true);
+  }
+
+  function closeScan() {
+    scanLock.current = true;
+    setScanning(false);
+    setScanError(null);
+  }
+
+  function closeExisting() {
+    if (busy) return;
+    setExistingHit(null);
+  }
+
   function acceptScan(code: string) {
+    if (scanLock.current) return;
     if (!isPlausibleBarcode(code)) {
-      setError(`"${code}" does not look like a barcode. Type it instead.`);
+      setScanError(`"${code}" does not look like a barcode. Type it instead.`);
       return;
     }
+    scanLock.current = true;
+    setScanError(null);
     set("barcode", code);
-    setScanning(false);
     setError(null);
+    // Close the scan pop-up first, so only one pop-up is ever mounted.
+    setScanning(false);
+    if (!editing) {
+      const hit = findBarcodeDuplicate(products, code);
+      if (hit) setExistingHit(hit);
+    }
   }
 
   function toInput(): ProductInput {
@@ -281,6 +316,8 @@ export function ProductForm({
     setCategoryPick("");
     setCategoryNew("");
     setScanning(false);
+    setScanError(null);
+    setExistingHit(null);
     setError(null);
   }
 
@@ -373,6 +410,7 @@ export function ProductForm({
     try {
       await onMerge(existing, toInput());
       rememberTypedValues();
+      setExistingHit(null);
       blank();
     } catch (caught) {
       setError(friendlyError(caught));
@@ -419,6 +457,7 @@ export function ProductForm({
           <span>Barcode</span>
           <div className="field__row">
             <input
+              ref={barcodeInputRef}
               value={form.barcode}
               onChange={(event) => set("barcode", event.target.value)}
               placeholder="6001240100011"
@@ -428,8 +467,11 @@ export function ProductForm({
             <button
               type="button"
               className="btn btn--small btn--scan"
-              onClick={() => setScanning((value) => !value)}
+              onClick={(event) =>
+                scanning ? closeScan() : openScan(event.currentTarget)
+              }
               aria-expanded={scanning}
+              disabled={busy}
             >
               <ScanIcon size={16} />
               {scanning ? "Close" : "Scan"}
@@ -637,7 +679,32 @@ export function ProductForm({
         {photoError ? <p className="alert alert--error">{photoError}</p> : null}
       </div>
 
-      {scanning ? <BarcodeScanner onDetected={acceptScan} /> : null}
+      {scanning ? (
+        <ScanSheet
+          onDetected={acceptScan}
+          onClose={closeScan}
+          error={scanError}
+          returnFocus={() =>
+            (scanTriggerRef.current?.isConnected
+              ? scanTriggerRef.current
+              : barcodeInputRef.current
+            )?.focus()
+          }
+        />
+      ) : null}
+
+      {existingHit ? (
+        <ExistingProductSheet
+          product={existingHit}
+          input={toInput()}
+          currency={currency}
+          busy={busy || photoPending}
+          error={error}
+          onMerge={() => void mergeInto(existingHit)}
+          onClose={closeExisting}
+          returnFocus={() => barcodeInputRef.current?.focus()}
+        />
+      ) : null}
 
       {duplicate && mergedPreview ? (
         <div className="alert alert--warn">
@@ -693,17 +760,19 @@ export function ProductForm({
       </div>
 
       {/* The scan action sits at the bottom, where a thumb reaches it. */}
-      {!scanning ? (
-        <div className="scan-cta">
-          <button
-            className="btn btn--primary"
-            type="button"
-            onClick={() => setScanning(true)}
-          >
-            <ScanIcon size={18} /> Scan a barcode
-          </button>
-        </div>
-      ) : null}
+      <div className="scan-cta">
+        <button
+          className="btn btn--primary"
+          type="button"
+          onClick={(event) =>
+            scanning ? closeScan() : openScan(event.currentTarget)
+          }
+          aria-expanded={scanning}
+          disabled={busy}
+        >
+          <ScanIcon size={18} /> Scan a barcode
+        </button>
+      </div>
     </form>
   );
 }

@@ -53,9 +53,9 @@ test("job: scan a barcode into the form", async ({ page }) => {
 
   await openDemo(page);
   await openTab(page, "Add");
-  // The scan action at the bottom of the form, where a thumb reaches it.
+  // The scan action at the bottom of the form opens the pop-up; the camera
+  // starts by itself and the pop-up closes when the code lands.
   await page.getByRole("button", { name: "Scan a barcode" }).click();
-  await page.getByRole("button", { name: "Start camera" }).click();
 
   await expect(page.locator(".form input").first()).toHaveValue(
     "6001240100097",
