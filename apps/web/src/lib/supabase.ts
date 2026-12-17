@@ -43,46 +43,51 @@ export type CreatedAccount = {
   alreadyExists: boolean;
 };
 
-/** Make a new account with a one-use client. The owner's session is not touched. */
+/**
+ * Make a new account and add it to the shop. The live database blocks public
+ * sign-up, so this calls the `manager_create_staff` function with the signed-in
+ * owner/manager session. The session stays as it is. The password is used once
+ * and never kept, logged or shown.
+ */
 export async function createAccountForTeam(
   email: string,
   password: string,
+  role: "manager" | "staff",
 ): Promise<CreatedAccount> {
   if (!supabaseConfigured) {
     throw new Error("Sign-in is not set up in this build.");
   }
-  const tempClient = createClient(url, key, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      storageKey: `merchant.signup.${Date.now()}.${Math.random().toString(36).slice(2)}`,
-    },
+  const { data, error } = await getSupabase().rpc("manager_create_staff", {
+    p_email: email,
+    p_password: password,
+    p_full_name: "",
+    p_role: role === "manager" ? "Manager" : "Staff",
   });
-  const { data, error } = await tempClient.auth.signUp({ email, password });
   if (error) {
     const code = (error as { code?: string }).code ?? "";
     const text = error.message ?? "";
     if (
+      code === "23505" ||
       code === "user_already_exists" ||
       code === "email_exists" ||
-      /already\s+(been\s+)?(registered|exists)|email.*already/i.test(text)
+      /email_taken|already\s+(been\s+)?(registered|exists)|email.*already/i.test(text)
     ) {
       return { uid: "", needsConfirmation: false, alreadyExists: true };
     }
-    if (code === "weak_password" || /password/i.test(text)) {
+    if (code === "weak_password" || /weak_password|password/i.test(text)) {
       throw new Error(SHORT_PASSWORD_MESSAGE);
+    }
+    if (/not_authorized|insufficient_privilege|permission/i.test(text) || code === "42501") {
+      throw new Error("You cannot make this change. Ask the owner to check your role.");
+    }
+    if (/no_store/i.test(text)) {
+      throw new Error("No shop is open. Reload and try again.");
     }
     throw error;
   }
-  // With email confirmation on, the service hides existing emails: it returns
-  // a user with no identities. Do not add that fake user to the shop.
-  const identities = data.user?.identities;
-  if (Array.isArray(identities) && identities.length === 0) {
-    return { uid: "", needsConfirmation: false, alreadyExists: true };
-  }
   return {
-    uid: data.user?.id ?? "",
-    needsConfirmation: !data.session,
+    uid: typeof data === "string" ? data : "",
+    needsConfirmation: false,
     alreadyExists: false,
   };
 }

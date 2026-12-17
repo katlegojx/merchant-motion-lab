@@ -165,7 +165,11 @@ export function TeamPanel({
               setLocalError(null);
               setCreateNotice(null);
               try {
-                const account = await createAccountForTeam(email, createPassword);
+                const account = await createAccountForTeam(
+                  email,
+                  createPassword,
+                  createRole === "manager" ? "manager" : "staff",
+                );
                 if (account.alreadyExists || !account.uid) {
                   setLocalError(ACCOUNT_EXISTS_MESSAGE);
                   return;
