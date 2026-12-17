@@ -15,7 +15,7 @@ import {
 } from "./cloudProducts";
 import { createLocalRepository } from "./local";
 import { writeEvent, type EventAction } from "./productEvents";
-import type { Product, ShopRepository, Member, MemberRole } from "./types";
+import type { Product, ShopRepository, Member, MemberRole, Store } from "./types";
 
 /** The one plain line a failed cloud write shows. */
 export const CLOUD_FAIL_LINE =
@@ -120,6 +120,8 @@ export function createCloudRepository(
   const local = createLocalRepository({ seed: false });
   // The profile's full name, else the part before the @ in the email.
   const actorName = fullName.trim() || email.split("@")[0]?.trim() || email;
+  // Last store read from the cloud, kept for an offline start.
+  let lastCloudStore: Store | null = null;
 
   /** One row in the shop's log. A failed log row never spoils the shelf write. */
   async function log(
@@ -255,10 +257,139 @@ export function createCloudRepository(
     ...local,
 
     async listStores(signedUid) {
+      let profile: { store_id?: unknown; role?: unknown } | null = null;
+      try {
+        const { data, error } = await getSupabase()
+          .from("profiles")
+          .select("store_id, role")
+          .eq("id", signedUid)
+          .maybeSingle();
+        if (error) throw new Error((error as { message?: string }).message ?? String(error));
+        profile = (data as { store_id?: unknown; role?: unknown } | null) ?? null;
+      } catch (caught) {
+        console.warn("[refiner] cloud profile read failed", caught);
+        return lastCloudStore ? [lastCloudStore] : [];
+      }
+
+      const storeId =
+        typeof profile?.store_id === "string" ? profile.store_id.trim() : "";
+      if (storeId) {
+        let name = "Your shop";
+        try {
+          const { data, error } = await getSupabase()
+            .from("stores")
+            .select("name")
+            .eq("id", storeId)
+            .maybeSingle();
+          if (error) {
+            console.warn("[refiner] cloud store name read failed", error);
+          } else if (
+            data &&
+            typeof (data as { name?: unknown }).name === "string" &&
+            (data as { name: string }).name.trim()
+          ) {
+            name = (data as { name: string }).name.trim();
+          }
+        } catch (caught) {
+          console.warn("[refiner] cloud store name read failed", caught);
+        }
+        const now = nowIso();
+        const store: Store = {
+          id: storeId,
+          name,
+          ownerId:
+            lastCloudStore && lastCloudStore.id === storeId
+              ? lastCloudStore.ownerId
+              : "",
+          currency: "ZAR",
+          schemaVersion: 4,
+          createdAt: now,
+          updatedAt: now,
+        };
+        lastCloudStore = store;
+        return [store];
+      }
+
+      // No cloud shop on the profile: a new account keeps the phone fallback.
       const stores = await local.listStores(signedUid);
       if (stores.length > 0) return stores;
-      // A new phone still needs a shop to hold the cloud shelf.
       return [await local.createStore(signedUid, "My shop")];
+    },
+
+    watchStore(storeId, onData, onError) {
+      let active = true;
+      let lastEmitted: Store | null = null;
+      const load = async () => {
+        try {
+          const supabase = getSupabase();
+          let name = "Your shop";
+          try {
+            const { data, error } = await supabase
+              .from("stores")
+              .select("name")
+              .eq("id", storeId)
+              .maybeSingle();
+            if (error) {
+              console.warn("[refiner] cloud store read failed", error);
+            } else if (
+              data &&
+              typeof (data as { name?: unknown }).name === "string" &&
+              (data as { name: string }).name.trim()
+            ) {
+              name = (data as { name: string }).name.trim();
+            }
+          } catch (caught) {
+            console.warn("[refiner] cloud store read failed", caught);
+          }
+
+          let ownerId = "";
+          try {
+            const { data, error } = await supabase
+              .from("profiles")
+              .select("id")
+              .eq("store_id", storeId)
+              .eq("role", "Owner")
+              .limit(1);
+            if (error) {
+              console.warn("[refiner] owner profile read failed", error);
+            } else if (Array.isArray(data) && data.length > 0) {
+              const row = data[0] as { id?: unknown };
+              if (typeof row.id === "string" && row.id.trim()) {
+                ownerId = row.id.trim();
+              }
+            }
+          } catch (caught) {
+            console.warn("[refiner] owner profile read failed", caught);
+          }
+
+          if (!active) return;
+          const now = nowIso();
+          const store: Store = {
+            id: storeId,
+            name,
+            ownerId,
+            currency: "ZAR",
+            schemaVersion: 4,
+            createdAt: now,
+            updatedAt: now,
+          };
+          lastCloudStore = store;
+          lastEmitted = store;
+          onData(store);
+        } catch (caught) {
+          if (!active) return;
+          console.warn("[refiner] cloud store read failed", caught);
+          if (lastEmitted) {
+            onData(lastEmitted);
+            return;
+          }
+          onError(caught instanceof Error ? caught : new Error(String(caught)));
+        }
+      };
+      void load();
+      return () => {
+        active = false;
+      };
     },
 
     watchProducts(storeId, onData, onError) {
