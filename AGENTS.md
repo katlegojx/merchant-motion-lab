@@ -129,6 +129,17 @@ curl -fsSL "https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jre/hotspo
 - Real project: `npx -y firebase-tools@latest apps:sdkconfig web <app-id>` into
   `apps/web/.env.local`. Never commit that file.
 
+## Commit identity
+
+Every commit on `main` must use author and committer name **Katlego Mothiba**
+and email **<katlegojosh@gmail.com>**. Vercel rejects automatic git deploys
+from other identities with `COMMIT_AUTHOR_REQUIRED`.
+
+```
+git config user.name "Katlego Mothiba"
+git config user.email "katlegojosh@gmail.com"
+```
+
 ## Deployment
 
 Live (published, verified in Chromium):
