@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactElement,
+} from "react";
 import {
   LATEST_SCHEMA_VERSION,
   ROLE_LABEL,
@@ -72,6 +79,7 @@ import type {
 import { mergeInput } from "./lib/duplicates";
 import { createErrorLanes } from "./lib/errorLanes";
 import { formatMoney } from "./lib/format";
+import { buildJumpEntries, searchJump, type JumpEntry } from "./lib/jump";
 import { usageFor } from "./lib/order";
 import {
   loadPersonName,
@@ -210,6 +218,13 @@ export default function App() {
   const [productsLoaded, setProductsLoaded] = useState(false);
 
   const [tab, setTab] = useState<Tab>("today");
+  const [jumpOpen, setJumpOpen] = useState(false);
+  const [jumpQuery, setJumpQuery] = useState("");
+  const [jumpActive, setJumpActive] = useState(0);
+  const [pendingAnchor, setPendingAnchor] = useState<string | null>(null);
+  const jumpInputRef = useRef<HTMLInputElement>(null);
+  const jumpPanelRef = useRef<HTMLDivElement>(null);
+  const jumpWasOpen = useRef(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** Background reads that are failing right now, shown in the quiet strip. */
@@ -447,6 +462,242 @@ export default function App() {
   }, [repository, storeId, lanes]);
 
   const role = store && session ? roleFor(store, session.uid, members) : null;
+
+  const visibleTabs = useMemo(
+    () =>
+      TABS.filter((entry) => {
+        if (entry.id === "add") return can(role, "writeStock");
+        if (entry.id === "team") return role !== "staff";
+        // Only the profile's Staff role hides a tab for now.
+        if (entry.id === "settings") return session?.shopRole !== "Staff";
+        return true;
+      }),
+    [role, session?.shopRole],
+  );
+
+  const visibleTabIds = useMemo(
+    () => visibleTabs.map((entry) => entry.id),
+    [visibleTabs],
+  );
+
+  const jumpEntries = useMemo(
+    () => buildJumpEntries(visibleTabIds),
+    [role, visibleTabIds],
+  );
+
+  const jumpResults = useMemo(
+    () => searchJump(jumpEntries, jumpQuery),
+    [jumpEntries, jumpQuery],
+  );
+
+  const jumpActiveIndex =
+    jumpResults.length === 0 ? -1 : Math.min(jumpActive, jumpResults.length - 1);
+  const jumpActiveEntry =
+    jumpActiveIndex >= 0 ? jumpResults[jumpActiveIndex] : undefined;
+
+  const shellReady =
+    Boolean(session) &&
+    !recovery &&
+    codeGate === false &&
+    stores !== null &&
+    stores.length > 0 &&
+    !nameStep &&
+    role !== null;
+
+  function openJump(): void {
+    setJumpOpen(true);
+    setJumpQuery("");
+    setJumpActive(0);
+  }
+
+  function closeJump(): void {
+    setJumpOpen(false);
+    setJumpQuery("");
+    setJumpActive(0);
+  }
+
+  function goTo(entry: JumpEntry): void {
+    // The role may have changed since the list was built.
+    if (!visibleTabIds.includes(entry.tab)) return;
+    closeJump();
+    if (tab !== entry.tab) {
+      setTab(entry.tab);
+      setLearnOpen(false);
+      if (entry.id !== "add") setEditing(null);
+      setError(null);
+      setNotice(null);
+    }
+    setPendingAnchor(entry.anchor ?? null);
+  }
+
+  // Ctrl/Cmd+K opens the palette; "/" opens it outside fields; Escape closes.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!shellReady) return;
+      const key = event.key.toLowerCase();
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        key === "k"
+      ) {
+        event.preventDefault();
+        openJump();
+        return;
+      }
+      if (jumpOpen && event.key === "Escape") {
+        event.preventDefault();
+        closeJump();
+        return;
+      }
+      if (
+        event.key === "/" &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !event.shiftKey
+      ) {
+        const target = event.target as HTMLElement | null;
+        const tag = target?.tagName;
+        if (
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          target?.isContentEditable
+        ) {
+          return;
+        }
+        event.preventDefault();
+        openJump();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [shellReady, jumpOpen]);
+
+  // A panel must not stay open over the lock screen, sign-in or setup.
+  useEffect(() => {
+    if (!shellReady && jumpOpen) closeJump();
+  }, [shellReady, jumpOpen]);
+
+  // Lock the page behind the palette while it is open.
+  useEffect(() => {
+    if (!jumpOpen) return;
+    document.body.classList.add("is-sheet");
+    return () => {
+      window.setTimeout(() => {
+        if (!document.querySelector(".sheet")) {
+          document.body.classList.remove("is-sheet");
+        }
+      }, 0);
+    };
+  }, [jumpOpen]);
+
+  // Focus moves into the search box as soon as the palette opens.
+  useEffect(() => {
+    if (!jumpOpen) return;
+    jumpInputRef.current?.focus();
+  }, [jumpOpen]);
+
+  // On close, focus returns to the trigger button that opened the palette.
+  useEffect(() => {
+    if (jumpOpen) {
+      jumpWasOpen.current = true;
+      return;
+    }
+    if (!jumpWasOpen.current) return;
+    jumpWasOpen.current = false;
+    document.getElementById("jumpto-btn")?.focus();
+  }, [jumpOpen]);
+
+  // After Settings renders, scroll to the picked section and focus it.
+  useEffect(() => {
+    if (!pendingAnchor) return;
+    if (tab !== "settings") {
+      setPendingAnchor(null);
+      return;
+    }
+
+    let cancelled = false;
+    let tries = 0;
+    let frame = 0;
+    const reduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const attempt = () => {
+      if (cancelled) return;
+      const target = document.getElementById(pendingAnchor);
+      if (target) {
+        target.scrollIntoView({
+          block: "start",
+          behavior: reduced ? "auto" : "smooth",
+        });
+        target.focus({ preventScroll: true });
+        setPendingAnchor(null);
+        return;
+      }
+      if (tries >= 10) {
+        setPendingAnchor(null);
+        return;
+      }
+      tries += 1;
+      frame = window.requestAnimationFrame(attempt);
+    };
+
+    attempt();
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(frame);
+    };
+  }, [tab, pendingAnchor]);
+
+  function onJumpKeyDown(event: ReactKeyboardEvent<HTMLDivElement>): void {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeJump();
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (jumpResults.length === 0) return;
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      const next =
+        (jumpActiveIndex + step + jumpResults.length) % jumpResults.length;
+      setJumpActive(next);
+      jumpInputRef.current?.focus();
+      return;
+    }
+    if (event.key === "Enter" && event.target === jumpInputRef.current) {
+      event.preventDefault();
+      const picked = jumpActiveEntry;
+      if (picked) goTo(picked);
+      return;
+    }
+    if (event.key === "Tab") {
+      const panel = jumpPanelRef.current;
+      if (!panel) return;
+      const focusable = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey) {
+        if (active === first || !panel.contains(active)) {
+          event.preventDefault();
+          last?.focus();
+        }
+      } else if (active === last || !panel.contains(active)) {
+        event.preventDefault();
+        first?.focus();
+      }
+    }
+  }
 
   // A role change (or a removal) must not leave someone on a screen they can
   // no longer act on. While the role is still unknown (null) the panels are not
@@ -1139,14 +1390,6 @@ export default function App() {
     );
   }
 
-  const visibleTabs = TABS.filter((entry) => {
-    if (entry.id === "add") return can(role, "writeStock");
-    if (entry.id === "team") return role !== "staff";
-    // Only the profile's Staff role hides a tab for now.
-    if (entry.id === "settings") return session.shopRole !== "Staff";
-    return true;
-  });
-
   const noStoresYet = stores !== null && stores.length === 0;
   const tasks = buildTodayTasks(products, now);
 
@@ -1212,6 +1455,39 @@ export default function App() {
       />
 
       {!noStoresYet && !nameStep ? (
+        <div className="jumpto-row">
+          <button
+            type="button"
+            id="jumpto-btn"
+            className="jumpto"
+            aria-haspopup="dialog"
+            aria-expanded={jumpOpen}
+            aria-controls="jump-panel"
+            onClick={openJump}
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="m16.5 16.5 4 4" />
+            </svg>
+            <span className="jumpto__label">Jump to a section</span>
+            <kbd className="jumpto__kbd" aria-hidden="true">
+              /
+            </kbd>
+          </button>
+        </div>
+      ) : null}
+
+      {!noStoresYet && !nameStep ? (
         <nav className="nav" aria-label="Sections">
           {visibleTabs.map((entry) => (
             <button
@@ -1221,6 +1497,7 @@ export default function App() {
               aria-current={tab === entry.id ? "page" : undefined}
               onClick={(event) => {
                 setTab(entry.id);
+                setPendingAnchor(null);
                 setLearnOpen(false);
                 if (entry.id !== "add") setEditing(null);
                 // A message about the screen you left is noise on the next one.
@@ -1480,6 +1757,96 @@ export default function App() {
           )
         ) : null}
       </main>
+
+      {jumpOpen ? (
+        <div className="sheet">
+          <button
+            type="button"
+            className="sheet__backdrop"
+            aria-label="Close search"
+            onClick={closeJump}
+          />
+          <div
+            ref={jumpPanelRef}
+            className="sheet__panel"
+            id="jump-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="jump-title"
+            onKeyDown={onJumpKeyDown}
+          >
+            <header className="sheet__head">
+              <h2 id="jump-title">Jump to a section</h2>
+              <button type="button" className="icon-btn" onClick={closeJump}>
+                Close
+              </button>
+            </header>
+            <div className="sheet__body">
+              <input
+                ref={jumpInputRef}
+                className="palette__input"
+                type="search"
+                autoFocus
+                value={jumpQuery}
+                placeholder="Search sections or tasks"
+                aria-label="Search sections"
+                aria-controls="jump-list"
+                aria-activedescendant={
+                  jumpActiveEntry
+                    ? `jump-option-${jumpActiveEntry.id}`
+                    : undefined
+                }
+                onChange={(event) => {
+                  setJumpQuery(event.target.value);
+                  setJumpActive(0);
+                }}
+              />
+              {jumpResults.length > 0 ? (
+                <ul
+                  id="jump-list"
+                  role="listbox"
+                  aria-label="Sections"
+                  className="palette__list"
+                >
+                  {jumpResults.map((entry, index) => {
+                    const active = index === jumpActiveIndex;
+                    return (
+                      <li
+                        key={entry.id}
+                        id={`jump-option-${entry.id}`}
+                        role="option"
+                        aria-selected={active}
+                      >
+                        <button
+                          type="button"
+                          className={
+                            active
+                              ? "palette__option is-active"
+                              : "palette__option"
+                          }
+                          onClick={() => goTo(entry)}
+                          onMouseEnter={() => setJumpActive(index)}
+                        >
+                          <span className="palette__label">
+                            {entry.label}
+                          </span>
+                          <span className="palette__group">
+                            {entry.group}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="palette__empty" role="status">
+                  No section matches &quot;{jumpQuery}&quot;.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {sheet ? (
         sheet.kind === "writeoff" ? (

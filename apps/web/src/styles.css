@@ -2041,6 +2041,130 @@ body.is-sheet {
   gap: var(--s-4);
 }
 
+/* ------------------------------------------------------ global jump search */
+
+.jumpto-row {
+  display: flex;
+  padding: var(--s-2) var(--gutter) 0;
+}
+
+.jumpto {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  background: var(--card);
+  color: var(--muted);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: left;
+  cursor: pointer;
+}
+
+.jumpto:hover {
+  border-color: var(--ink-soft);
+}
+
+.jumpto svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.jumpto__label {
+  flex: 1;
+}
+
+.jumpto__kbd {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--card-2);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+}
+
+@media (min-width: 821px) {
+  .jumpto {
+    max-width: 420px;
+  }
+
+  .jumpto__kbd {
+    display: inline-flex;
+  }
+}
+
+.palette__input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  font: inherit;
+  font-size: var(--fs-body);
+}
+
+.palette__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.palette__option {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.palette__option.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
+.palette__label {
+  font-weight: 700;
+}
+
+.palette__group {
+  font-size: var(--fs-micro);
+  color: var(--muted);
+}
+
+.palette__empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
 /* ---------------------------------------------------------- picks and chips */
 
 .chips {
@@ -2458,6 +2582,8 @@ fieldset.field > legend {
 
   .topbar,
   .nav,
+  .jumpto,
+  .jumpto-row,
   .foot,
   .offline,
   .undobar,
