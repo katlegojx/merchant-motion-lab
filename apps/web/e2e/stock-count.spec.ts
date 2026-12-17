@@ -20,9 +20,9 @@ test("stock: a tap on a row, two taps on plus, Save, then a reload keeps the cou
   const row = page.locator("tbody tr", { hasText: "Clover Full Cream Milk" });
   await expect(row.locator(".qty")).toHaveText("6");
 
-  // A tap on the row opens the quick count panel.
+  // The quick quantity button on the row opens the count panel.
   await row
-    .getByRole("button", { name: "Clover Full Cream Milk", exact: true })
+    .getByRole("button", { name: "Quick quantity Clover Full Cream Milk" })
     .click();
   const sheet = page.locator(".sheet");
   await expect(sheet).toContainText("Change the units on the shelf.");

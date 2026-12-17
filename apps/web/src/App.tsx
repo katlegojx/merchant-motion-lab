@@ -19,11 +19,13 @@ import { MarkdownSheet } from "./components/MarkdownSheet";
 import { NameSetup } from "./components/NameSetup";
 import { OfflineStrip } from "./components/OfflineStrip";
 import { PlanogramPanel } from "./components/PlanogramPanel";
+import { MilestonesPanel } from "./components/MilestonesPanel";
 import { ShelfTags } from "./components/ShelfTags";
 import { WriteOffSheet } from "./components/WriteOffSheet";
 import {
   AddIcon,
   PlanogramIcon,
+  ProgressIcon,
   ReportIcon,
   SettingsIcon,
   StockIcon,
@@ -133,6 +135,7 @@ const TABS: {
   { id: "planogram", label: TAB_LABEL.planogram, Icon: PlanogramIcon },
   { id: "add", label: TAB_LABEL.add, Icon: AddIcon },
   { id: "report", label: TAB_LABEL.report, Icon: ReportIcon },
+  { id: "progress", label: TAB_LABEL.progress, Icon: ProgressIcon },
   { id: "team", label: TAB_LABEL.team, Icon: TeamIcon },
   { id: "settings", label: TAB_LABEL.settings, Icon: SettingsIcon },
 ];
@@ -943,8 +946,6 @@ export default function App() {
       offerUndo(`${product.name}: ${String(qty)} units.`, () =>
         repository.restoreProduct(storeId, product),
       );
-    } catch (caught) {
-      setError(friendlyError(caught));
     } finally {
       setSheetBusy(false);
     }
@@ -1184,7 +1185,7 @@ export default function App() {
                 // A message about the screen you left is noise on the next one.
                 setError(null);
                 setNotice(null);
-                // Six tabs do not fit a phone; keep the chosen one in view.
+                // Eight tabs fit a phone; keep the chosen one in view.
                 event.currentTarget.scrollIntoView({
                   inline: "center",
                   block: "nearest",
@@ -1390,6 +1391,8 @@ export default function App() {
               />
             ) : null}
 
+            {tab === "progress" ? <MilestonesPanel /> : null}
+
             {tab === "team" ? (
               <TeamPanel
                 ownerId={store.ownerId}
@@ -1458,7 +1461,7 @@ export default function App() {
             }
             usage={usageFor(countSaves, sheet.product.id, now)}
             busy={sheetBusy}
-            onSave={(count, expiry) => void saveCount(sheet.product, count, expiry)}
+            onSave={(count, expiry) => saveCount(sheet.product, count, expiry)}
             onPrintTag={() => {
               setSheet(null);
               setTagsFor(sheet.product.id);

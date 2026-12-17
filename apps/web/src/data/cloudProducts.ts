@@ -20,6 +20,7 @@ export type ProductRow = {
   size: string | null;
   price: number | null;
   category: string | null;
+  photo?: string | null;
   created_by: string | null;
   updated_by: string | null;
 };
@@ -47,6 +48,7 @@ export function rowFields(input: ProductInput) {
     size: input.size,
     price: input.sell,
     category: input.category,
+    ...(input.photo === undefined ? {} : { photo: input.photo }),
   };
 }
 
@@ -72,6 +74,7 @@ export function rowToProduct(row: ProductRow): Product | null {
       sell: price ?? 0,
       expiry: row.expiry_date ?? "",
       note: "",
+      ...(row.photo ? { photo: row.photo } : {}),
     }),
     { createdBy: row.created_by ?? "shop", now: new Date().toISOString() },
   );

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   isPlausibleBarcode,
   parseCalendarDate,
@@ -7,6 +7,7 @@ import {
 
 import type { Product } from "../data/types";
 import { friendlyError } from "../lib/errors";
+import { resizePhoto } from "../lib/photo";
 import { findBarcodeDuplicate, mergeInput } from "../lib/duplicates";
 import {
   DATE_CHOICES,
@@ -49,6 +50,7 @@ type FormState = {
   sell: string;
   expiry: string;
   note: string;
+  photo: string | null | undefined;
 };
 
 const BLANK: FormState = {
@@ -61,6 +63,7 @@ const BLANK: FormState = {
   sell: "",
   expiry: "",
   note: "",
+  photo: undefined,
 };
 
 function toForm(product: Product | null): FormState {
@@ -75,6 +78,7 @@ function toForm(product: Product | null): FormState {
     sell: String(product.sell),
     expiry: product.expiry,
     note: product.note,
+    photo: (product as Product & { photo?: string | null }).photo ?? undefined,
   };
 }
 
@@ -119,6 +123,15 @@ export function ProductForm({
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [catalogueHint, setCatalogueHint] = useState<string | null>(null);
+  const [cataloguePending, setCataloguePending] = useState(false);
+  const [photoPending, setPhotoPending] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const photoPickId = useRef(0);
+  const lastLookupBarcode = useRef("");
+  const nameFromLookup = useRef(false);
+  const sizeFromLookup = useRef(false);
 
   useEffect(() => {
     setForm(toForm(editing));
@@ -133,9 +146,92 @@ export function ProductForm({
     setError(null);
     setSaved(false);
     setScanning(false);
+    setPhotoPending(false);
+    setPhotoError(null);
+    setCatalogueHint(null);
+    setCataloguePending(false);
+    lastLookupBarcode.current = "";
+    nameFromLookup.current = false;
+    sizeFromLookup.current = false;
     // The lists are read once per edit; a new value is saved after the submit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
+
+  useEffect(() => {
+    const code = form.barcode.trim();
+    if (code.length < 8) {
+      lastLookupBarcode.current = "";
+      setCatalogueHint(null);
+      setCataloguePending(false);
+      return;
+    }
+    if (!/^\d{8,14}$/.test(code)) {
+      lastLookupBarcode.current = "";
+      return;
+    }
+    if (code === lastLookupBarcode.current) return;
+    lastLookupBarcode.current = code;
+
+    const controller = new AbortController();
+    setCataloguePending(true);
+    setCatalogueHint(null);
+    fetch("/api/product-lookup", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ barcode: code }),
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("lookup failed");
+        return response.json() as Promise<{
+          found?: boolean;
+          name?: string | null;
+          size?: string | null;
+        }>;
+      })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setCataloguePending(false);
+        if (!data?.found) {
+          setCatalogueHint(null);
+          return;
+        }
+        const hitName = typeof data.name === "string" ? data.name : "";
+        const hitSize = typeof data.size === "string" ? data.size : "";
+        if (hitName) {
+          setForm((current) => {
+            if (current.name.trim() !== "" && !nameFromLookup.current) {
+              return current;
+            }
+            nameFromLookup.current = true;
+            return { ...current, name: hitName };
+          });
+        }
+        if (hitSize) {
+          const currentSize =
+            sizePick === OTHER ? sizeNew.trim() : sizePick;
+          if (currentSize === "" || sizeFromLookup.current) {
+            sizeFromLookup.current = true;
+            if (sizes.includes(hitSize)) {
+              setSizePick(hitSize);
+              setSizeNew("");
+            } else {
+              setSizePick(OTHER);
+              setSizeNew(hitSize);
+            }
+          }
+        }
+        if (hitName) setCatalogueHint(`Found in catalogue: ${hitName}`);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setCataloguePending(false);
+        setCatalogueHint(null);
+      });
+    return () => controller.abort();
+    // The size list is read once per edit, so it is safe to read here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.barcode]);
 
   function set<K extends keyof FormState>(key: K, value: string) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -166,6 +262,7 @@ export function ProductForm({
       sell: toNumber(form.sell),
       expiry: form.expiry,
       note: form.note,
+      photo: form.photo,
     };
   }
 
@@ -185,6 +282,38 @@ export function ProductForm({
     setCategoryNew("");
     setScanning(false);
     setError(null);
+  }
+
+  function openPhotoPicker() {
+    photoInputRef.current?.click();
+  }
+
+  function removePhoto() {
+    photoPickId.current += 1;
+    setPhotoPending(false);
+    setPhotoError(null);
+    setForm((current) => ({ ...current, photo: null }));
+    if (photoInputRef.current) photoInputRef.current.value = "";
+  }
+
+  async function handlePhotoFile(file: File | null) {
+    if (!file) return;
+    const pickId = ++photoPickId.current;
+    setPhotoError(null);
+    setPhotoPending(true);
+    try {
+      const resized = await resizePhoto(file);
+      if (pickId !== photoPickId.current) return;
+      setForm((current) => ({ ...current, photo: resized }));
+    } catch (caught) {
+      if (pickId !== photoPickId.current) return;
+      setPhotoError(
+        caught instanceof Error ? caught.message : "That photo could not be read.",
+      );
+    } finally {
+      if (pickId === photoPickId.current) setPhotoPending(false);
+    }
+    if (photoInputRef.current) photoInputRef.current.value = "";
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -311,7 +440,10 @@ export function ProductForm({
           <span>Product name *</span>
           <input
             value={form.name}
-            onChange={(event) => set("name", event.target.value)}
+            onChange={(event) => {
+              nameFromLookup.current = false;
+              set("name", event.target.value);
+            }}
             placeholder="Clover Full Cream Milk"
             maxLength={120}
           />
@@ -321,7 +453,10 @@ export function ProductForm({
           <select
             value={sizePick}
             aria-label="Size"
-            onChange={(event) => setSizePick(event.target.value)}
+            onChange={(event) => {
+              sizeFromLookup.current = false;
+              setSizePick(event.target.value);
+            }}
           >
             <option value="">Pick a size</option>
             {sizes.map((value) => (
@@ -337,7 +472,10 @@ export function ProductForm({
               aria-label="New size"
               placeholder="500 ml"
               maxLength={40}
-              onChange={(event) => setSizeNew(event.target.value)}
+              onChange={(event) => {
+                sizeFromLookup.current = false;
+                setSizeNew(event.target.value);
+              }}
             />
           ) : null}
         </div>
@@ -422,6 +560,7 @@ export function ProductForm({
               value={form.sell}
               onChange={(event) => set("sell", event.target.value)}
               placeholder="21.99"
+              aria-label="Shelf price"
             />
           )}
         </div>
@@ -464,6 +603,40 @@ export function ProductForm({
         </label>
       </div>
 
+      <div className="field field--wide">
+        <span>Photo</span>
+        {form.photo ? (
+          <img className="row-photo" src={form.photo} alt="Product photo preview" />
+        ) : (
+          <div className="row-photo row-photo--empty" aria-hidden="true" />
+        )}
+        <div className="form__actions">
+          {!form.photo ? (
+            <button type="button" className="btn btn--small" onClick={openPhotoPicker}>
+              Add photo
+            </button>
+          ) : (
+            <>
+              <button type="button" className="btn btn--small" onClick={openPhotoPicker}>
+                Change photo
+              </button>
+              <button type="button" className="btn btn--small btn--ghost" onClick={removePhoto}>
+                Remove photo
+              </button>
+            </>
+          )}
+        </div>
+        <input
+          ref={photoInputRef}
+          type="file"
+          accept="image/*"
+          aria-label="Photo"
+          onChange={(event) => void handlePhotoFile(event.target.files?.[0] ?? null)}
+        />
+        {photoPending ? <p>Reading photo...</p> : null}
+        {photoError ? <p className="alert alert--error">{photoError}</p> : null}
+      </div>
+
       {scanning ? <BarcodeScanner onDetected={acceptScan} /> : null}
 
       {duplicate && mergedPreview ? (
@@ -500,12 +673,14 @@ export function ProductForm({
       ) : null}
 
       {error ? <p className="alert alert--error">{error}</p> : null}
+      {cataloguePending ? <p className="muted small">Looking up catalogue…</p> : null}
+      {catalogueHint ? <p className="muted small">{catalogueHint}</p> : null}
       {saved && !error ? (
         <p className="alert alert--ok">Product saved.</p>
       ) : null}
 
       <div className="form__actions">
-        <button className="btn btn--primary" type="submit" disabled={busy}>
+        <button className="btn btn--primary" type="submit" disabled={busy || photoPending}>
           {busy ? "Saving…" : "Save product"}
         </button>
         <button

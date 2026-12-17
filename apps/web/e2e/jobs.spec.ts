@@ -19,7 +19,7 @@ test("job: add an item to the shelf", async ({ page }) => {
   await page.getByLabel("Barcode").fill("6009990001111");
   await page.getByLabel("Product name").fill("Test Rusks");
   await page.getByLabel("Size").selectOption("1 L");
-  await page.getByLabel("Quantity").fill("4");
+  await page.getByLabel("Units").fill("4");
   await page.getByLabel("Cost price").fill("10");
   await page.getByLabel("Shelf price").fill("15");
   await page.getByLabel("Use by date").fill("2027-01-15");
@@ -70,7 +70,7 @@ test("job: edit an item", async ({ page }) => {
   await page.getByRole("button", { name: "Edit Clover Full Cream Milk" }).click();
   await expect(page.locator(".form h2")).toHaveText("Edit line");
 
-  await page.getByLabel("Quantity").fill("9");
+  await page.getByLabel("Units").fill("9");
   await page.getByRole("button", { name: "Save product" }).click();
 
   // Editing is undoable now, so the news is on the undo bar.
@@ -86,7 +86,7 @@ test("job: merge a duplicate barcode", async ({ page }) => {
   await openTab(page, "Add");
 
   await page.getByLabel("Barcode").fill("6001240100011");
-  await page.getByLabel("Quantity").fill("2");
+  await page.getByLabel("Units").fill("2");
 
   await expect(page.locator(".alert--warn")).toContainText(
     "already has barcode 6001240100011",

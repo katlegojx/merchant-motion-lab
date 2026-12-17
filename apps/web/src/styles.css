@@ -491,6 +491,7 @@ div.alert--error {
 }
 
 .brand p {
+  display: none;
   margin: 2px 0 0;
   font-size: var(--fs-micro);
   text-transform: uppercase;
@@ -721,8 +722,8 @@ button:focus-visible {
   top: 66px;
   z-index: 15;
   display: flex;
-  gap: var(--s-2);
-  padding: var(--s-3) var(--gutter);
+  gap: var(--s-1);
+  padding: 4px var(--gutter);
   overflow-x: auto;
   background: var(--bg);
   border-bottom: 1px solid var(--line);
@@ -732,22 +733,25 @@ button:focus-visible {
   appearance: none;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 4px;
   white-space: nowrap;
   border: 1.5px solid var(--line-strong);
   background: var(--card);
   color: var(--ink);
   font: inherit;
-  font-size: var(--fs-small);
+  font-size: 11px;
   font-weight: 700;
   border-radius: var(--r-pill);
-  padding: 8px 16px;
+  padding: 4px 6px;
+  min-height: 44px;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
 .nav__item svg {
   flex: none;
+  width: 14px;
+  height: 14px;
 }
 
 .nav__item.is-active {
@@ -3130,6 +3134,25 @@ fieldset.field > legend {
 .savedline b {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+/* One-time Telegram link code, large and spaced so it is easy to read out. */
+.telegram-code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2, 12px);
+}
+
+.telegram-code__value {
+  font-family: var(--font-mono);
+  font-size: calc(var(--fs-num) * 0.9);
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  line-height: 1.25;
+  color: var(--ink);
 }
 
 /* ------------------------------------------------------------ this shift */

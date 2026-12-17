@@ -4,6 +4,7 @@ import { LATEST_SCHEMA_VERSION } from "@refiner/contract";
 import { LESSONS } from "../content/lessons";
 import type { Store } from "../data/types";
 import { applyBackup, readBackup, saveBackup } from "../lib/backup";
+import { createTelegramLinkCode, telegramLinkMessage } from "../lib/telegram";
 import { NewPasswordForm } from "./NewPasswordForm";
 import { PhoneCodeLock } from "./PhoneCodeLock";
 import { LOCK_CHOICES, lockLine, type LockMinutes } from "../lib/lock";
@@ -194,6 +195,10 @@ export function SettingsPanel({
   const [draftName, setDraftName] = useState("");
   /** The one line under the backup buttons: what happened, or what to do. */
   const [backupLine, setBackupLine] = useState<string | null>(null);
+  /** The one-time Telegram link code, shown until a new one is made. */
+  const [telegramCode, setTelegramCode] = useState<string | null>(null);
+  const [telegramBusy, setTelegramBusy] = useState(false);
+  const [telegramError, setTelegramError] = useState<string | null>(null);
 
   const appearance = settings.appearance;
   const notifications = settings.notifications;
@@ -209,6 +214,22 @@ export function SettingsPanel({
     }));
 
   const backupFile = useRef<HTMLInputElement>(null);
+
+  async function connectTelegram() {
+    if (!store?.id) return;
+    setTelegramBusy(true);
+    setTelegramError(null);
+    try {
+      setTelegramCode(await createTelegramLinkCode(store.id));
+    } catch (caught) {
+      setTelegramCode(null);
+      setTelegramError(
+        telegramLinkMessage(caught instanceof Error ? caught.message : ""),
+      );
+    } finally {
+      setTelegramBusy(false);
+    }
+  }
 
   function saveBackupFile() {
     setBackupLine(null);
@@ -566,6 +587,51 @@ export function SettingsPanel({
           </div>
         </div>
       </section>
+
+      {/* -------------------------------------------------------- telegram */}
+      {signedIn && store ? (
+        <section className="card group">
+          <header className="group__head">
+            <h2>Telegram</h2>
+            <p className="note">
+              Link your account to @MERCHANT26BOT with a one-time code.
+            </p>
+          </header>
+
+          <div className="rows">
+            <div className="row">
+              <div className="row__label">
+                <b>Connect Telegram</b>
+                <small>Make a code, then send it to the bot in Telegram.</small>
+              </div>
+              <button
+                className="btn btn--primary"
+                type="button"
+                disabled={telegramBusy}
+                onClick={() => void connectTelegram()}
+              >
+                {telegramBusy ? "Making code..." : "Connect Telegram"}
+              </button>
+            </div>
+
+            {telegramCode ? (
+              <div className="telegram-code" role="status">
+                <code className="telegram-code__value">{telegramCode}</code>
+                <p className="savedline">
+                  Send /link {telegramCode} to @MERCHANT26BOT on Telegram
+                </p>
+                <p className="note">This code works for 10 minutes</p>
+              </div>
+            ) : null}
+
+            {telegramError ? (
+              <p className="note" role="alert">
+                {telegramError}
+              </p>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       {/* ----------------------------------------------------------- learn */}
       <section className="card group">

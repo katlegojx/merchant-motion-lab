@@ -16,6 +16,8 @@ export type ProductInput = {
   sell: number;
   expiry: string;
   note: string;
+  /** Optional photo for the line, stored as a data URL or image URL. Null clears it. */
+  photo?: string | null | undefined;
 };
 
 export const EMPTY_PRODUCT_INPUT: ProductInput = {
@@ -61,6 +63,13 @@ export function normaliseProductInput(input: ProductInput): ProductInput {
     sell: round2(clamp(input.sell, 0, 1_000_000)),
     expiry: input.expiry.trim(),
     note: input.note.trim().slice(0, 500),
+    ...(input.photo === undefined
+      ? {}
+      : input.photo === null
+        ? { photo: null }
+        : input.photo.trim()
+          ? { photo: input.photo.trim().slice(0, 2_000_000) }
+          : { photo: null }),
   };
 }
 

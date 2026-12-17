@@ -179,6 +179,16 @@ export function ProductRow({
               <button
                 type="button"
                 className="icon-btn"
+                onClick={() => onCount?.(product)}
+                aria-label={`Quick quantity ${product.name}`}
+              >
+                Count
+              </button>
+            ) : null}
+            {canEdit ? (
+              <button
+                type="button"
+                className="icon-btn"
                 onClick={() => onPull?.(product)}
                 aria-label={`Pull ${product.name}`}
               >

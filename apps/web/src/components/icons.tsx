@@ -107,6 +107,15 @@ export function SettingsIcon({ size = 20 }: IconProps): ReactElement {
   );
 }
 
+export function ProgressIcon({ size = 20 }: IconProps): ReactElement {
+  return (
+    <svg {...base(size)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 19h16" />
+      <path d="M7 19V9M12 19V5M17 19v-7" />
+    </svg>
+  );
+}
+
 export function ScanIcon({ size = 20 }: IconProps): ReactElement {
   return (
     <svg {...base(size)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
