@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LATEST_SCHEMA_VERSION } from "@refiner/contract";
 
 import { LESSONS } from "../content/lessons";
@@ -25,6 +25,23 @@ import {
 } from "../settings/settings";
 
 const APP_VERSION = "1.4.0";
+
+/** The Settings jump menu, in page order. The test checks every id exists. */
+export const settingSections = [
+  { id: "settings-saves", label: "Saves" },
+  { id: "settings-appearance", label: "Appearance" },
+  { id: "settings-lists", label: "Lists" },
+  { id: "settings-notifications", label: "Notifications" },
+  { id: "settings-telegram", label: "Telegram" },
+  { id: "settings-learn", label: "Learn" },
+  { id: "settings-helper", label: "Helper" },
+  { id: "settings-account", label: "Account" },
+  { id: "settings-shop", label: "Shop" },
+  { id: "settings-help", label: "Help" },
+  { id: "settings-backup", label: "Backup" },
+  { id: "settings-tour", label: "Tour" },
+  { id: "settings-people", label: "People" },
+] as const;
 
 type Props = {
   settings: Settings;
@@ -199,6 +216,40 @@ export function SettingsPanel({
   const [telegramCode, setTelegramCode] = useState<string | null>(null);
   const [telegramBusy, setTelegramBusy] = useState(false);
   const [telegramError, setTelegramError] = useState<string | null>(null);
+  /** The picked jump-menu link; cleared when another one is picked. */
+  const [currentSection, setCurrentSection] = useState<string | null>(null);
+
+  // Read the hash on mount and on every hash change, so browser back and
+  // forward keep the picked chip in step with the page.
+  useEffect(() => {
+    const readHash = () => {
+      const id = window.location.hash.replace(/^#/, "");
+      setCurrentSection(
+        settingSections.some((section) => section.id === id) ? id : null,
+      );
+    };
+    readHash();
+    window.addEventListener("hashchange", readHash);
+    return () => window.removeEventListener("hashchange", readHash);
+  }, []);
+
+  // Telegram only shows for a signed-in shop; Backup only in local mode.
+  // Link only the sections that are on the page today.
+  const showTelegram = signedIn && store !== null;
+  const showBackup = mode === "local";
+  const menuSections = settingSections.filter((section) => {
+    if (section.id === "settings-telegram") return showTelegram;
+    if (section.id === "settings-backup") return showBackup;
+    return true;
+  });
+
+  /** Jump with the native hash link, then move focus to the section. */
+  function jumpTo(id: string) {
+    setCurrentSection(id);
+    window.setTimeout(() => {
+      document.getElementById(id)?.focus({ preventScroll: true });
+    }, 0);
+  }
 
   const appearance = settings.appearance;
   const notifications = settings.notifications;
@@ -264,10 +315,34 @@ export function SettingsPanel({
 
   return (
     <div className="settings stack">
+      <nav
+        id="settings-menu"
+        className="settings-nav"
+        aria-label="Settings sections"
+        tabIndex={-1}
+      >
+        {menuSections.map((section) => (
+          <a
+            key={section.id}
+            className="settings-nav__link"
+            href={`#${section.id}`}
+            aria-current={currentSection === section.id ? "location" : undefined}
+            onClick={() => jumpTo(section.id)}
+          >
+            {section.label}
+          </a>
+        ))}
+      </nav>
+
       {/* -------------------------------------------------------- saves */}
-      <section className="card group">
+      <section
+        className="card group"
+        id="settings-saves"
+        tabIndex={-1}
+        aria-labelledby="settings-saves-heading"
+      >
         <header className="group__head">
-          <h2>Saves</h2>
+          <h2 id="settings-saves-heading">Saves</h2>
           <p className="note">
             Every count you save is a check on the shelf. If this number stays
             low, dates are not being kept.
@@ -279,9 +354,14 @@ export function SettingsPanel({
       </section>
 
       {/* ---------------------------------------------------- appearance */}
-      <section className="card group">
+      <section
+        className="card group"
+        id="settings-appearance"
+        tabIndex={-1}
+        aria-labelledby="settings-appearance-heading"
+      >
         <header className="group__head">
-          <h2>Appearance</h2>
+          <h2 id="settings-appearance-heading">Appearance</h2>
           <p className="note">
             Your choices save on this device and on your account. Every screen
             changes the moment you pick one.
@@ -419,9 +499,14 @@ export function SettingsPanel({
       </section>
 
       {/* ---------------------------------------------------------- lists */}
-      <section className="card group">
+      <section
+        className="card group"
+        id="settings-lists"
+        tabIndex={-1}
+        aria-labelledby="settings-lists-heading"
+      >
         <header className="group__head">
-          <h2>Lists</h2>
+          <h2 id="settings-lists-heading">Lists</h2>
           <p className="note">
             The sizes and categories the product form offers. A new value goes
             to the end of its list, and stays on this device.
@@ -475,9 +560,14 @@ export function SettingsPanel({
       </section>
 
       {/* ------------------------------------------------- notifications */}
-      <section className="card group">
+      <section
+        className="card group"
+        id="settings-notifications"
+        tabIndex={-1}
+        aria-labelledby="settings-notifications-heading"
+      >
         <header className="group__head">
-          <h2>Notifications</h2>
+          <h2 id="settings-notifications-heading">Notifications</h2>
           <p className="note">
             These choices are saved now. Reminders are not sent yet.
           </p>
@@ -589,10 +679,15 @@ export function SettingsPanel({
       </section>
 
       {/* -------------------------------------------------------- telegram */}
-      {signedIn && store ? (
-        <section className="card group">
+      {showTelegram ? (
+        <section
+          className="card group"
+          id="settings-telegram"
+          tabIndex={-1}
+          aria-labelledby="settings-telegram-heading"
+        >
           <header className="group__head">
-            <h2>Telegram</h2>
+            <h2 id="settings-telegram-heading">Telegram</h2>
             <p className="note">
               Link your account to @MERCHANT26BOT with a one-time code.
             </p>
@@ -634,9 +729,14 @@ export function SettingsPanel({
       ) : null}
 
       {/* ----------------------------------------------------------- learn */}
-      <section className="card group">
+      <section
+        className="card group"
+        id="settings-learn"
+        tabIndex={-1}
+        aria-labelledby="settings-learn-heading"
+      >
         <header className="group__head">
-          <h2>Learn</h2>
+          <h2 id="settings-learn-heading">Learn</h2>
           <p className="note">
             One lesson on Today. A new one every three hours, and none twice in
             the same day.
@@ -685,9 +785,14 @@ export function SettingsPanel({
       </section>
 
       {/* --------------------------------------------------------- helper */}
-      <section className="card group">
+      <section
+        className="card group"
+        id="settings-helper"
+        tabIndex={-1}
+        aria-labelledby="settings-helper-heading"
+      >
         <header className="group__head">
-          <h2>Helper</h2>
+          <h2 id="settings-helper-heading">Helper</h2>
           <p className="note">
             A chat on Today that answers questions about this app. It sends
             your typed question to a free service, and nothing else.
@@ -719,9 +824,14 @@ export function SettingsPanel({
       </section>
 
       {/* -------------------------------------------------------- account */}
-      <section className="card group">
+      <section
+        className="card group"
+        id="settings-account"
+        tabIndex={-1}
+        aria-labelledby="settings-account-heading"
+      >
         <header className="group__head">
-          <h2>Account</h2>
+          <h2 id="settings-account-heading">Account</h2>
           <p className="note">
             You are on {deviceName()}. Signed in as {login.trim() || "Local demo"}.
           </p>
@@ -780,9 +890,14 @@ export function SettingsPanel({
       </section>
 
       {/* ----------------------------------------------------------- shop */}
-      <section className="card group">
+      <section
+        className="card group"
+        id="settings-shop"
+        tabIndex={-1}
+        aria-labelledby="settings-shop-heading"
+      >
         <header className="group__head">
-          <h2>Shop</h2>
+          <h2 id="settings-shop-heading">Shop</h2>
           <p className="note">
             These are the values the app uses now, not a copy of them.
           </p>
@@ -881,7 +996,12 @@ export function SettingsPanel({
           </div>
 
 
-          <div className="help">
+          <div
+            className="help"
+            id="settings-help"
+            tabIndex={-1}
+            aria-label="Help"
+          >
             <b>Help</b>
             <span>
               Add: scan or type the barcode, then fill in the name, quantity and
@@ -910,10 +1030,15 @@ export function SettingsPanel({
       </section>
 
       {/* ---------------------------------------------------------- backup */}
-      {mode === "local" ? (
-        <section className="card group">
+      {showBackup ? (
+        <section
+          className="card group"
+          id="settings-backup"
+          tabIndex={-1}
+          aria-labelledby="settings-backup-heading"
+        >
           <header className="group__head">
-            <h2>Backup</h2>
+            <h2 id="settings-backup-heading">Backup</h2>
             <p className="note">
               The shop data is saved on this phone. Keep a copy in case the
               phone is lost or cleaned.
@@ -965,9 +1090,14 @@ export function SettingsPanel({
       ) : null}
 
       {/* ------------------------------------------------------------ tour */}
-      <section className="card group">
+      <section
+        className="card group"
+        id="settings-tour"
+        tabIndex={-1}
+        aria-labelledby="settings-tour-heading"
+      >
         <header className="group__head">
-          <h2>Tour</h2>
+          <h2 id="settings-tour-heading">Tour</h2>
           <p className="note">Five short steps about the tabs.</p>
         </header>
         <div className="row">
@@ -982,9 +1112,14 @@ export function SettingsPanel({
       </section>
 
       {/* ---------------------------------------------------------- people */}
-      <section className="card group">
+      <section
+        className="card group"
+        id="settings-people"
+        tabIndex={-1}
+        aria-labelledby="settings-people-heading"
+      >
         <header className="group__head">
-          <h2>People</h2>
+          <h2 id="settings-people-heading">People</h2>
           <p className="note">This name shows on every check and count.</p>
         </header>
 
@@ -1044,6 +1179,21 @@ export function SettingsPanel({
           </div>
         </div>
       </section>
+
+      <a
+        className="settings-top link"
+        href="#settings-menu"
+        onClick={() => {
+          setCurrentSection(null);
+          window.setTimeout(() => {
+            document
+              .getElementById("settings-menu")
+              ?.focus({ preventScroll: true });
+          }, 0);
+        }}
+      >
+        Back to settings menu
+      </a>
     </div>
   );
 }

@@ -1809,6 +1809,68 @@ tbody td small {
   color: var(--ink);
 }
 
+/* Jump menu at the top of Settings: chips wrap, never scroll sideways. */
+.settings-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  padding: 2px 0 6px;
+}
+
+.settings-nav__link {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  padding: 8px 14px;
+  text-decoration: none;
+}
+
+.settings-nav__link:hover {
+  border-color: var(--ink-soft);
+}
+
+.settings-nav__link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.settings-nav__link[aria-current="location"] {
+  background: var(--accent);
+  border-color: var(--accent-line);
+  color: var(--accent-ink);
+}
+
+/* Keep the sticky topbar and nav clear of the heading on a jump. */
+.settings [id^="settings-"] {
+  scroll-margin-top: 120px;
+}
+
+@media (min-width: 821px) {
+  .settings [id^="settings-"] {
+    scroll-margin-top: 150px;
+  }
+}
+
+/* A light ring on the section that was jumped to, not the menu itself. */
+.settings [id^="settings-"]:target:not(.settings-nav) {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+  border-radius: var(--r-lg);
+}
+
+@media print {
+  .settings-nav,
+  .settings-top {
+    display: none !important;
+  }
+}
+
 /* ---------- quiet motion ---------- */
 
 [data-motion="on"] .card,
