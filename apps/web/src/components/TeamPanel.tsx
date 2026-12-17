@@ -2,7 +2,12 @@ import { useState, useEffect, type FormEvent } from "react";
 import { ROLE_LABEL, type MemberRole } from "@refiner/contract";
 
 import type { Member } from "../data/types";
-import { createAccountForTeam } from "../lib/supabase";
+import {
+  ACCOUNT_EXISTS_MESSAGE,
+  CONFIRM_EMAIL_MESSAGE,
+  SHORT_PASSWORD_MESSAGE,
+  createAccountForTeam,
+} from "../lib/supabase";
 import { friendlyError } from "../lib/errors";
 
 type Props = {
@@ -37,6 +42,7 @@ export function TeamPanel({
   const [createEmail, setCreateEmail] = useState("");
   const [createPassword, setCreatePassword] = useState("");
   const [createRole, setCreateRole] = useState<MemberRole>("staff");
+  const [createNotice, setCreateNotice] = useState<string | null>(null);
 
   // Determine if the current user is a manager, to restrict the form.
   const userMember = members.find((m) => m.uid === me);
@@ -152,25 +158,39 @@ export function TeamPanel({
               const email = createEmail.trim();
               if (!email) return setLocalError("Enter an email address.");
               if (!email.includes("@")) return setLocalError("Enter a valid email.");
-              if (createPassword.length < 8) return setLocalError("Password must be at least 8 characters.");
+              if (createPassword.length < 8) return setLocalError(SHORT_PASSWORD_MESSAGE);
 
               setBusy(true);
               setLocalError(null);
+              setCreateNotice(null);
               try {
-                const data = await createAccountForTeam(email, createPassword);
-                const newUserId = data?.user?.id;
-                if (!newUserId) throw new Error("That email already has an account. Use Add by email to invite them.");
-                await onAdd(newUserId, createRole);
-                const needsConfirm = !data?.session;
-                if (needsConfirm) {
-                  setLocalError("Account made. They must confirm the email before they can sign in.");
+                const account = await createAccountForTeam(email, createPassword);
+                if (account.alreadyExists || !account.uid) {
+                  setLocalError(ACCOUNT_EXISTS_MESSAGE);
+                  return;
                 }
+                await onAdd(account.uid, createRole);
+                setCreateNotice(
+                  account.needsConfirmation
+                    ? CONFIRM_EMAIL_MESSAGE
+                    : "Account made and added to the shop.",
+                );
                 setCreateEmail("");
                 setCreatePassword("");
                 setCreateRole("staff");
-                setBusy(false);
               } catch (caught) {
-                setLocalError(friendlyError(caught));
+                const raw = caught instanceof Error ? caught.message : "";
+                // These three lines are written for the shopkeeper. Keep them.
+                if (
+                  raw === ACCOUNT_EXISTS_MESSAGE ||
+                  raw === CONFIRM_EMAIL_MESSAGE ||
+                  raw === SHORT_PASSWORD_MESSAGE
+                ) {
+                  setLocalError(raw);
+                } else {
+                  setLocalError(friendlyError(caught));
+                }
+              } finally {
                 setBusy(false);
               }
             }}
@@ -325,6 +345,8 @@ export function TeamPanel({
             </button>
           </div>
         ) : null}
+
+        {createNotice ? <p className="alert alert--ok">{createNotice}</p> : null}
 
         {localError ?? error ? (
           <p className="alert alert--error">{localError ?? error}</p>
