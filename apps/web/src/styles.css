@@ -1,1 +1,35 @@
-PASTE_FULL_STYLES_CSS_HERE
+/* redesign tokens + piece 1 layout appended */
+:root { --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px; --radius-sm: 8px; --radius-md: 12px; --radius-lg: 18px; --radius-xl: 24px; --elev-0: none; --elev-1: 0 1px 2px rgba(0,0,0,0.12); --elev-2: 0 4px 12px rgba(0,0,0,0.18); --elev-3: 0 12px 32px rgba(0,0,0,0.24); --state-danger: var(--danger); --state-danger-soft: var(--danger-soft); --state-warn: var(--warn); --state-warn-soft: var(--warn-soft); --text-xs: 12px; --text-sm: 14px; --text-md: 16px; --text-lg: 20px; --text-xl: 24px; --text-2xl: 32px; --motion-fast: 120ms; --motion-base: 220ms; --motion-slow: 360ms; --motion-ease: cubic-bezier(0.2,0.8,0.2,1); --sound-tick: 440; --sound-confirm: 660; --sound-alert: 330; }
+.appbar{display:flex;align-items:center;gap:var(--space-3);}
+.launcher-btn{display:flex;flex-direction:column;gap:4px;width:36px;height:36px;justify-content:center;align-items:center;background:transparent;border:1px solid var(--line);border-radius:var(--radius-sm);cursor:pointer;}
+.launcher-btn span{display:block;width:18px;height:2px;background:var(--ink);border-radius:2px;}
+.appbar__title{font-weight:600;font-size:var(--text-md);}
+.fab-scan{position:fixed;right:var(--space-4);bottom:var(--space-4);z-index:5;}
+.fab-scan__btn{background:var(--accent);color:var(--accent-ink);border:none;border-radius:999px;padding:var(--space-3) var(--space-5);font-weight:600;cursor:pointer;box-shadow:var(--elev-2);}
+.fab-scan__menu{position:absolute;bottom:110%;right:0;display:flex;flex-direction:column;gap:var(--space-1);background:var(--card);border:1px solid var(--line);border-radius:var(--radius-md);padding:var(--space-2);box-shadow:var(--elev-3);min-width:140px;}
+.fab-scan__menu button{text-align:left;padding:var(--space-2) var(--space-3);border:none;background:transparent;cursor:pointer;border-radius:var(--radius-sm);}
+.fab-scan__menu button:hover{background:var(--card-2);}
+.launcher{position:fixed;inset:0;z-index:50;display:flex;}
+.launcher__backdrop{position:absolute;inset:0;background:rgba(0,0,0,0.5);}
+.launcher__panel{position:relative;margin:auto;width:min(96vw,720px);max-height:92vh;overflow:auto;background:var(--card);border-radius:var(--radius-lg);padding:var(--space-4);box-shadow:var(--elev-3);display:flex;flex-direction:column;gap:var(--space-3);}
+.launcher__head{display:flex;align-items:center;justify-content:space-between;}
+.launcher__search{padding:var(--space-2) var(--space-3);border:1px solid var(--line);border-radius:var(--radius-sm);font-size:var(--text-md);}
+.launcher__results{display:flex;flex-direction:column;gap:var(--space-1);}
+.launcher__results button{text-align:left;padding:var(--space-2);border:none;background:transparent;cursor:pointer;border-radius:var(--radius-sm);}
+.launcher__results button.is-active{background:var(--accent-soft);}
+.launcher__tiles{display:flex;gap:var(--space-3);padding:var(--space-2) 0;}
+.launcher__tile{flex:0 0 120px;display:flex;flex-direction:column;align-items:center;gap:var(--space-2);padding:var(--space-4);border:1px solid var(--line);border-radius:var(--radius-md);background:var(--card-2);cursor:pointer;scroll-snap-align:start;}
+.launcher__tile b{font-size:var(--text-lg);}
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-3);}
+.kpi-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-md);padding:var(--space-3);display:flex;flex-direction:column;gap:var(--space-1);}
+.kpi-card__label{font-size:var(--text-xs);color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;}
+.kpi-card__value{font-size:var(--text-xl);}
+.kpi-card--danger{border-color:var(--state-danger);}
+.kpi-card--warn{border-color:var(--state-warn);}
+.expiry-bar{display:flex;align-items:flex-end;gap:4px;height:64px;padding:var(--space-2) 0;}
+.expiry-bar__col{flex:1;height:100%;display:flex;align-items:flex-end;}
+.expiry-bar__fill{width:100%;border-radius:2px 2px 0 0;min-height:2px;}
+.expiry-bar__fill--danger{background:var(--state-danger);}
+.expiry-bar__fill--warn{background:var(--state-warn);}
+.expiry-bar__fill--ok{background:var(--ok);}
+@media (max-width:640px){.kpi-grid{grid-template-columns:repeat(2,1fr);}}
