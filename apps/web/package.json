@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:site": "VITE_SHOW_DEMO=off vite build",
+    "build:lab": "VITE_SHOW_DEMO=on vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",
