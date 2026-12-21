@@ -7,9 +7,29 @@
   scroll-margin-top: 0.5rem;
 }
 
+.settings-subpanel {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  border: 1px solid var(--line, rgba(0, 0, 0, 0.08));
+  border-radius: var(--r-md, 0.75rem);
+  background: var(--card-2, rgba(0, 0, 0, 0.03));
+}
+
+.settings-subpanel > h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.settings-subpanel .rows {
+  gap: 0.6rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .settings.stack,
-  .settings .card.group {
+  .settings .card.group,
+  .settings-subpanel {
     transition: none;
     animation: none;
   }
