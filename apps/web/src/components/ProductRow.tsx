@@ -21,6 +21,8 @@ type Props = {
   canEdit: boolean;
   canDelete: boolean;
   markdown: MarkdownRecord | null;
+  /** Opens this line in a detail sheet (redesigned Stock). */
+  onOpen?: (product: Product) => void;
   /** The last cell: the stock list's buttons, or today's one job. */
   mode?: "stock" | "today";
   onEdit?: (product: Product) => void;
@@ -59,6 +61,7 @@ export function ProductRow({
   onPull,
   onMarkdown,
   onCount,
+  onOpen,
   task = null,
   ticked = false,
   onTick,
@@ -70,11 +73,12 @@ export function ProductRow({
   const classes = [canEdit ? "row-tap" : "", ticked ? "is-done" : ""]
     .filter(Boolean)
     .join(" ");
+  const open = onOpen ?? (canEdit ? onCount : undefined);
 
   return (
     <tr
       className={classes || undefined}
-      onClick={canEdit ? () => onCount?.(product) : undefined}
+      onClick={open ? () => open(product) : undefined}
     >
       <td>
         {photo ? <img className="row-photo" src={photo} alt="" /> : null}
@@ -82,7 +86,7 @@ export function ProductRow({
           <button
             type="button"
             className="row-open"
-            onClick={() => onCount?.(product)}
+            onClick={() => (onOpen ?? onCount)?.(product)}
           >
             {product.name}
           </button>
