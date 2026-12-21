@@ -34,6 +34,7 @@ import { personParts } from "../lib/person";
 import { BinIcon, PencilIcon } from "./icons";
 import { ShelfCheckSheet } from "./ShelfCheckSheet";
 import { Sheet } from "./Sheet";
+import "../planogram.css";
 
 type Props = {
   plan: Planogram | null;
@@ -87,6 +88,7 @@ export function PlanogramPanel({
   const [checks, setChecks] = useState<ShelfCheckRecord[]>([]);
   const [checkOpen, setCheckOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [pulse, setPulse] = useState<string | null>(null);
 
   // The last checks are read from this phone, for this store.
   useEffect(() => {
@@ -171,6 +173,23 @@ export function PlanogramPanel({
           <p className="note">
             {FRIDGE_COUNT} fridges, one row per size. Tap a fridge to fill its lines.
           </p>
+
+          <div className="fridge-cards" aria-label="Fridges">
+            {plan.fridges.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                className="fridge-card"
+                aria-label={`Open ${entry.name}`}
+                onClick={() => openFridge(entry.id)}
+              >
+                <span className="fridge-card__name">{headName(entry)}</span>
+                <span className="fridge-card__count">
+                  {entry.slots.length === 0 ? "empty" : lineText(entry.slots.length)}
+                </span>
+              </button>
+            ))}
+          </div>
 
           <div className="plan-table__scroll">
             <table className="plan-table" aria-label="Lines per fridge and size">
@@ -291,7 +310,7 @@ export function PlanogramPanel({
                       <button
                         key={slot.position}
                         type="button"
-                        className={`plan-block plan-block--${tintOf(slot)}`}
+                        className={`plan-block plan-block--${tintOf(slot)} ${pulse === `${fridge.id}:${row}:${slot.position}` ? "plan-block--pulse" : ""}`}
                         aria-label={`${slot.name} ${slot.size} on ${sizeLabel(row)}`}
                         onClick={() => setSpot({ row, position: slot.position })}
                       >
@@ -330,7 +349,14 @@ export function PlanogramPanel({
           spot={spot}
           products={products}
           canEdit={canEdit}
-          onSave={save}
+          onSave={(next) => {
+            save(next);
+            const key = `${fridge.id}:${spot.row}:${spot.position}`;
+            setPulse(key);
+            window.setTimeout(() => {
+              setPulse((current) => (current === key ? null : current));
+            }, 700);
+          }}
           onClose={() => setSpot(null)}
         />
       ) : null}
