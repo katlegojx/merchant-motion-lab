@@ -1,1 +1,4 @@
-placeholder
+/* ---------- piece 5: Report screen ---------- */
+.reveal { opacity: 0; transform: translateY(12px); transition: opacity var(--motion-base) var(--motion-ease), transform var(--motion-base) var(--motion-ease); }
+.reveal.is-visible { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } }
