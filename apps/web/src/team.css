@@ -1,0 +1,13 @@
+/* ---------- piece 7: Team screen ---------- */
+.team-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--s-3); }
+.team-role-card { display: grid; gap: var(--s-2); padding: var(--card-pad); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); }
+.team-role-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.team-role-card__title { font-size: var(--fs-small); font-weight: 900; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.team-role-card__count { font-family: var(--font-mono); font-size: var(--fs-num); font-weight: 900; line-height: 1; }
+.team-role-card__perm { margin: 0; font-size: var(--fs-small); color: var(--muted); }
+.team-member-card { display: grid; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card-2); }
+.team-member-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); flex-wrap: wrap; }
+.team-member-card__name { font-weight: 800; word-break: break-all; }
+.team-member-card__meta { color: var(--muted); font-size: var(--fs-small); word-break: break-all; }
+.team-member-card__actions { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .team-role-card, .team-member-card { transition: none; } }

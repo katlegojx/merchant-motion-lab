@@ -1,4 +1,5 @@
 import { useState, useEffect, type FormEvent } from "react";
+import { motion } from "motion/react";
 import { ROLE_LABEL, type MemberRole } from "@refiner/contract";
 
 import type { Member } from "../data/types";
@@ -9,6 +10,7 @@ import {
   createAccountForTeam,
 } from "../lib/supabase";
 import { friendlyError } from "../lib/errors";
+import "../team.css";
 
 type Props = {
   ownerId: string;
@@ -76,32 +78,72 @@ export function TeamPanel({
     }
   }
 
+  const managerCount = members.filter((m) => m.role === "manager").length;
+  const staffCount = members.filter((m) => m.role === "staff").length;
+
   return (
     <div className="stack">
-      <section className="card">
+      <section className="card" aria-label="Owner">
         <header className="card__head">
           <h2>Owner</h2>
           <span className="muted small">automatic, not a membership</span>
         </header>
-        <ul className="team">
-          <li>
-            <div>
-              <strong>
-                {ownerId === me ? "You" : ownerId.slice(0, 12) + "…"}
-              </strong>
-              <small>{ownerId}</small>
-            </div>
+        <div className="team-member-card">
+          <div className="team-member-card__head">
+            <span className="team-member-card__name">
+              {ownerId === me ? "You" : ownerId.slice(0, 12) + "…"}
+            </span>
             <span className="pill pill--owner">{ROLE_LABEL.owner}</span>
-          </li>
-        </ul>
-        <p className="note">
-          The owner is whoever created the store. Because ownership is read from
-          the store document itself, there is no record anyone could write — not
-          even a manager, not even you — to hand it over or take it away.
-        </p>
+          </div>
+          <small className="team-member-card__meta">{ownerId}</small>
+          <p className="note" style={{ margin: 0 }}>
+            The owner is whoever created the store. Because ownership is read from
+            the store document itself, there is no record anyone could write — not
+            even a manager, not even you — to hand it over or take it away.
+          </p>
+        </div>
       </section>
 
-      <section className="card">
+      <section className="card" aria-label="Roles">
+        <header className="card__head">
+          <h2>Roles</h2>
+          <span className="muted small">{members.length} with access</span>
+        </header>
+        <motion.div
+          className="team-roles"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25 }}
+        >
+          <div className="team-role-card">
+            <div className="team-role-card__head">
+              <span className="team-role-card__title">Owner</span>
+              <span className="team-role-card__count">1</span>
+            </div>
+            <p className="team-role-card__perm">
+              Created the store. Cannot be removed or reassigned.
+            </p>
+          </div>
+          <div className="team-role-card">
+            <div className="team-role-card__head">
+              <span className="team-role-card__title">Manager</span>
+              <span className="team-role-card__count">{managerCount}</span>
+            </div>
+            <p className="team-role-card__perm">
+              Can change the shelf, add staff, view the team.
+            </p>
+          </div>
+          <div className="team-role-card">
+            <div className="team-role-card__head">
+              <span className="team-role-card__title">Staff</span>
+              <span className="team-role-card__count">{staffCount}</span>
+            </div>
+            <p className="team-role-card__perm">Can only view the shelf.</p>
+          </div>
+        </motion.div>
+      </section>
+
+      <section className="card" aria-label="Team">
         <header className="card__head">
           <h2>Team</h2>
           <span className="muted small">{members.length} with access</span>
@@ -112,17 +154,22 @@ export function TeamPanel({
             No managers or staff yet. Only you can see this store.
           </p>
         ) : (
-          <ul className="team">
+          <div className="stack">
             {members.map((member) => (
-              <li key={member.id}>
-                <div>
-                  <strong>{member.uid === me ? "You" : member.uid}</strong>
-                  <small>
+              <div key={member.id} className="team-member-card">
+                <div className="team-member-card__head">
+                  <span className="team-member-card__name">
+                    {member.uid === me ? "You" : member.uid}
+                  </span>
+                  <span className={`pill pill--${member.role === "manager" ? "ok" : "muted"}`}>
                     {ROLE_LABEL[member.role]}
-                    {member.addedBy ? ` · added by ${member.addedBy}` : ""}
-                  </small>
+                  </span>
                 </div>
-                <div className="team__actions">
+                <small className="team-member-card__meta">
+                  {ROLE_LABEL[member.role]}
+                  {member.addedBy ? ` · added by ${member.addedBy}` : ""}
+                </small>
+                <div className="team-member-card__actions">
                   <select
                     value={member.role}
                     aria-label={`Role for ${member.uid}`}
@@ -145,12 +192,12 @@ export function TeamPanel({
                     Remove
                   </button>
                 </div>
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
         )}
 
-                {/* Create account and add - one go */}
+        {/* Create account and add - one go */}
         {isCurrentUserManager || ownerId === me ? (
           <form
             className="team__form"
