@@ -1,4 +1,7 @@
+import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+
+import "../settings.css";
 import { LATEST_SCHEMA_VERSION } from "@refiner/contract";
 
 import { LESSONS } from "../content/lessons";
@@ -236,6 +239,10 @@ export function SettingsPanel({
   }
 
   const appearance = settings.appearance;
+  const reducedMotion =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const notifications = settings.notifications;
   const shop = settings.shop;
 
@@ -298,7 +305,12 @@ export function SettingsPanel({
   }
 
   return (
-    <div className="settings stack">
+    <motion.div
+      className="settings stack"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22, ease: "easeOut" }}
+    >
       <nav
         id="settings-menu"
         className="settings-nav"
@@ -361,144 +373,183 @@ export function SettingsPanel({
           </div>
         </div>
 
-        <div className="rows">
-          <div className="row">
-            <div className="row__label">
-              <b>Mode</b>
-              <small>Light, dark, or the same as your phone.</small>
-            </div>
-            <div className="choices">
-              {(Object.keys(MODE_LABEL) as Mode[]).map((value) => (
-                <Choice
-                  key={value}
-                  value={value}
-                  current={appearance.mode}
-                  label={MODE_LABEL[value]}
-                  onPick={(picked) => setAppearance("mode", picked)}
-                />
-              ))}
-            </div>
-          </div>
-
-          <div className="row">
-            <div className="row__label">
-              <b>Scheme</b>
-              <small>Each scheme has a light set and a dark set.</small>
-            </div>
-            <div className="choices">
-              {(Object.keys(SCHEME_LABEL) as Scheme[]).map((value) => (
-                <Choice
-                  key={value}
-                  value={value}
-                  current={appearance.scheme}
-                  label={SCHEME_LABEL[value]}
-                  onPick={(picked) => setAppearance("scheme", picked)}
-                />
-              ))}
-            </div>
-          </div>
-
-          <div className="row">
-            <div className="row__label">
-              <b>Text size</b>
-              <small>Bigger words on every screen.</small>
-            </div>
-            <div className="choices">
-              {(Object.keys(TEXT_SIZE_LABEL) as TextSize[]).map((value) => (
-                <Choice
-                  key={value}
-                  value={value}
-                  current={appearance.textSize}
-                  label={TEXT_SIZE_LABEL[value]}
-                  onPick={(picked) => setAppearance("textSize", picked)}
-                />
-              ))}
-            </div>
-          </div>
-
-          <div className="row">
-            <div className="row__label">
-              <b>Row density</b>
-              <small>Compact fits more lines on the screen.</small>
-            </div>
-            <div className="choices">
-              {(Object.keys(DENSITY_LABEL) as Density[]).map((value) => (
-                <Choice
-                  key={value}
-                  value={value}
-                  current={appearance.density}
-                  label={DENSITY_LABEL[value]}
-                  onPick={(picked) => setAppearance("density", picked)}
-                />
-              ))}
-            </div>
-          </div>
-
-          <div className="row">
-            <div className="row__label">
-              <b>Photos on rows</b>
-              <small>Show a product photo when the line has one.</small>
-            </div>
-            <Switch
-              label="Photos on rows"
-              on={appearance.photos}
-              onLabel="On"
-              offLabel="Off"
-              onToggle={() => setAppearance("photos", !appearance.photos)}
-            />
-          </div>
-
-          <div className="row">
-            <div className="row__label">
-              <b>Freshness strip</b>
-              <small>One bar on the dashboard: red, amber and green counts.</small>
-            </div>
-            <Switch
-              label="Freshness strip on the dashboard"
-              on={appearance.freshnessStrip}
-              onLabel="On"
-              offLabel="Off"
-              onToggle={() =>
-                setAppearance("freshnessStrip", !appearance.freshnessStrip)
-              }
-            />
-          </div>
-
-          <div className="row row--stack">
-            <div className="row__label">
-              <b>Motion</b>
-              <small>System follows your phone; Off stops all movement.</small>
-            </div>
-            <div className="choices">
-              {(Object.keys(MOTION_MODE_LABEL) as Array<keyof typeof MOTION_MODE_LABEL>).map(
-                (value) => (
+        <div className="settings-subpanel">
+          <h3>Theme</h3>
+          <p className="note">
+            Light, dark, or the same as your phone. Each scheme has a light set
+            and a dark set.
+          </p>
+          <div className="rows">
+            <div className="row">
+              <div className="row__label">
+                <b>Mode</b>
+                <small>Light, dark, or the same as your phone.</small>
+              </div>
+              <div className="choices">
+                {(Object.keys(MODE_LABEL) as Mode[]).map((value) => (
                   <Choice
                     key={value}
                     value={value}
-                    current={appearance.motion}
-                    label={MOTION_MODE_LABEL[value]}
-                    onPick={(picked) =>
-                      setAppearance("motion", picked as Settings["appearance"]["motion"])
-                    }
+                    current={appearance.mode}
+                    label={MODE_LABEL[value]}
+                    onPick={(picked) => setAppearance("mode", picked)}
                   />
-                ),
-              )}
+                ))}
+              </div>
             </div>
-          </div>
 
-          <div className="row">
-            <div className="row__label">
-              <b>Sound</b>
-              <small>Tones for ticks, saves and alerts.</small>
+            <div className="row">
+              <div className="row__label">
+                <b>Scheme</b>
+                <small>Each scheme has a light set and a dark set.</small>
+              </div>
+              <div className="choices">
+                {(Object.keys(SCHEME_LABEL) as Scheme[]).map((value) => (
+                  <Choice
+                    key={value}
+                    value={value}
+                    current={appearance.scheme}
+                    label={SCHEME_LABEL[value]}
+                    onPick={(picked) => setAppearance("scheme", picked)}
+                  />
+                ))}
+              </div>
             </div>
-            <Switch
-              label="Sound"
-              on={appearance.sound}
-              onLabel="On"
-              offLabel="Off"
-              onToggle={() => setAppearance("sound", !appearance.sound)}
-            />
           </div>
+        </div>
+
+        <div className="settings-subpanel">
+          <h3>Appearance</h3>
+          <p className="note">
+            Text, spacing, photos and the freshness strip on the dashboard.
+          </p>
+          <div className="rows">
+            <div className="row">
+              <div className="row__label">
+                <b>Text size</b>
+                <small>Bigger words on every screen.</small>
+              </div>
+              <div className="choices">
+                {(Object.keys(TEXT_SIZE_LABEL) as TextSize[]).map((value) => (
+                  <Choice
+                    key={value}
+                    value={value}
+                    current={appearance.textSize}
+                    label={TEXT_SIZE_LABEL[value]}
+                    onPick={(picked) => setAppearance("textSize", picked)}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="row">
+              <div className="row__label">
+                <b>Row density</b>
+                <small>Compact fits more lines on the screen.</small>
+              </div>
+              <div className="choices">
+                {(Object.keys(DENSITY_LABEL) as Density[]).map((value) => (
+                  <Choice
+                    key={value}
+                    value={value}
+                    current={appearance.density}
+                    label={DENSITY_LABEL[value]}
+                    onPick={(picked) => setAppearance("density", picked)}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="row">
+              <div className="row__label">
+                <b>Photos on rows</b>
+                <small>Show a product photo when the line has one.</small>
+              </div>
+              <Switch
+                label="Photos on rows"
+                on={appearance.photos}
+                onLabel="On"
+                offLabel="Off"
+                onToggle={() => setAppearance("photos", !appearance.photos)}
+              />
+            </div>
+
+            <div className="row">
+              <div className="row__label">
+                <b>Freshness strip</b>
+                <small>One bar on the dashboard: red, amber and green counts.</small>
+              </div>
+              <Switch
+                label="Freshness strip on the dashboard"
+                on={appearance.freshnessStrip}
+                onLabel="On"
+                offLabel="Off"
+                onToggle={() =>
+                  setAppearance("freshnessStrip", !appearance.freshnessStrip)
+                }
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="settings-subpanel">
+          <h3>Motion</h3>
+          <p className="note">
+            System follows your phone; Off stops all movement.
+          </p>
+          <div className="rows">
+            <div className="row row--stack">
+              <div className="row__label">
+                <b>Motion</b>
+                <small>System follows your phone; Off stops all movement.</small>
+              </div>
+              <div className="choices">
+                {(Object.keys(MOTION_MODE_LABEL) as Array<keyof typeof MOTION_MODE_LABEL>).map(
+                  (value) => (
+                    <Choice
+                      key={value}
+                      value={value}
+                      current={appearance.motion}
+                      label={MOTION_MODE_LABEL[value]}
+                      onPick={(picked) =>
+                        setAppearance("motion", picked as Settings["appearance"]["motion"])
+                      }
+                    />
+                  ),
+                )}
+              </div>
+            </div>
+          </div>
+          {reducedMotion ? (
+            <p className="note" role="status">
+              Your device asks for reduced motion. Movement stays off.
+            </p>
+          ) : null}
+        </div>
+
+        <div className="settings-subpanel">
+          <h3>Sound</h3>
+          <p className="note">Tones for ticks, saves and alerts.</p>
+          <div className="rows">
+            <div className="row">
+              <div className="row__label">
+                <b>Sound</b>
+                <small>Tones for ticks, saves and alerts.</small>
+              </div>
+              <Switch
+                label="Sound"
+                on={appearance.sound}
+                onLabel="On"
+                offLabel="Off"
+                onToggle={() => setAppearance("sound", !appearance.sound)}
+              />
+            </div>
+          </div>
+          {reducedMotion ? (
+            <p className="note" role="status">
+              Your device asks for reduced motion. Sound stays off.
+            </p>
+          ) : null}
         </div>
       </section>
 
@@ -1188,6 +1239,6 @@ export function SettingsPanel({
       >
         Back to settings menu
       </a>
-    </div>
+    </motion.div>
   );
 }
