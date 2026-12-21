@@ -1,0 +1,13 @@
+/* ---------- piece 6: Progress screen ---------- */
+.progress-bar { height: 14px; border-radius: var(--r-pill); overflow: hidden; border: 1px solid var(--line); background: var(--card-2); }
+.progress-bar--sm { height: 10px; }
+.progress-bar__fill { height: 100%; background: var(--accent); border-radius: var(--r-pill); }
+.progress-marks { display: grid; gap: var(--s-2); margin-top: var(--s-3); }
+.progress-mark { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); align-items: start; padding: var(--s-2) 0; border-bottom: 1px solid var(--line); }
+.progress-mark:last-child { border-bottom: 0; }
+.progress-mark__badge { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid; font-weight: 900; font-size: var(--fs-small); line-height: 1; }
+.progress-mark__body { display: grid; gap: 2px; min-width: 0; }
+.progress-mark__title { display: flex; align-items: baseline; gap: var(--s-2); font-weight: 700; font-size: var(--fs-body); }
+.progress-mark__id { font-family: var(--font-mono); font-size: var(--fs-micro); color: var(--muted); font-weight: 800; }
+.progress-mark__note { font-size: var(--fs-small); color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .progress-bar__fill { transition: none; } }
