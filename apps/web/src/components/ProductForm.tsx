@@ -18,6 +18,7 @@ import {
 import { formatMoney, shortDate } from "../lib/format";
 import { ExistingProductSheet, ScanSheet } from "./ProductPopups";
 import { ScanIcon } from "./icons";
+import "../add.css";
 
 /** The last choice in both pick-lists: type a value that is not there yet. */
 const OTHER = "__other__";
@@ -129,6 +130,8 @@ export function ProductForm({
   const [cataloguePending, setCataloguePending] = useState(false);
   const [photoPending, setPhotoPending] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [step, setStep] = useState(0);
+  const steps = ["Scan", "Details", "Price", "Photo"];
   const photoInputRef = useRef<HTMLInputElement>(null);
   const barcodeInputRef = useRef<HTMLInputElement>(null);
   const scanTriggerRef = useRef<HTMLElement | null>(null);
@@ -162,6 +165,7 @@ export function ProductForm({
     lastLookupBarcode.current = "";
     nameFromLookup.current = false;
     sizeFromLookup.current = false;
+    setStep(0);
     // The lists are read once per edit; a new value is saved after the submit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
@@ -434,7 +438,7 @@ export function ProductForm({
   const mergedPreview = duplicate ? mergeInput(duplicate, toInput()) : null;
 
   return (
-    <form className="card form" onSubmit={submit}>
+    <form className="card form add-stepper" onSubmit={submit}>
       <header className="card__head">
         <h2>{editing ? "Edit line" : "Add a shelf line"}</h2>
         {editing ? (
@@ -452,232 +456,276 @@ export function ProductForm({
         </p>
       ) : null}
 
-      <div className="field-grid">
-        <label className="field">
-          <span>Barcode</span>
-          <div className="field__row">
-            <input
-              ref={barcodeInputRef}
-              value={form.barcode}
-              onChange={(event) => set("barcode", event.target.value)}
-              placeholder="6001240100011"
-              inputMode="numeric"
-              maxLength={64}
-            />
-            <button
-              type="button"
-              className="btn btn--small btn--scan"
-              onClick={(event) =>
-                scanning ? closeScan() : openScan(event.currentTarget)
-              }
-              aria-expanded={scanning}
-              disabled={busy}
-            >
-              <ScanIcon size={16} />
-              {scanning ? "Close" : "Scan"}
-            </button>
-          </div>
-        </label>
-        <label className="field">
-          <span>Product name *</span>
-          <input
-            value={form.name}
-            onChange={(event) => {
-              nameFromLookup.current = false;
-              set("name", event.target.value);
-            }}
-            placeholder="Clover Full Cream Milk"
-            maxLength={120}
-          />
-        </label>
-        <div className="field">
-          <span>Size</span>
-          <select
-            value={sizePick}
-            aria-label="Size"
-            onChange={(event) => {
-              sizeFromLookup.current = false;
-              setSizePick(event.target.value);
-            }}
+      <div className="stepper" role="list" aria-label="Add steps">
+        {steps.map((label, i) => (
+          <button
+            key={label}
+            type="button"
+            className={`step ${i === step ? "is-active" : ""} ${i < step ? "is-done" : ""}`}
+            onClick={() => setStep(i)}
+            aria-current={i === step ? "step" : undefined}
           >
-            <option value="">Pick a size</option>
-            {sizes.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-            <option value={OTHER}>Other</option>
-          </select>
-          {sizePick === OTHER ? (
+            <span className="step__num">{i + 1}</span>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {step === 0 ? (
+        <div className="add-scan-card">
+          <div className="add-scan-card__shine" aria-hidden="true" />
+          <div className="add-scan-card__body">
+            <h3>Scan a barcode</h3>
+            <p className="muted small">
+              Point the camera at the barcode on the case, or type the digits.
+            </p>
+            <label className="field">
+              <span>Barcode</span>
+              <div className="field__row">
+                <input
+                  ref={barcodeInputRef}
+                  value={form.barcode}
+                  onChange={(event) => set("barcode", event.target.value)}
+                  placeholder="6001240100011"
+                  inputMode="numeric"
+                  maxLength={64}
+                />
+                <button
+                  type="button"
+                  className="btn btn--small btn--scan"
+                  onClick={(event) =>
+                    scanning ? closeScan() : openScan(event.currentTarget)
+                  }
+                  aria-expanded={scanning}
+                  disabled={busy}
+                >
+                  <ScanIcon size={16} />
+                  {scanning ? "Close" : "Scan"}
+                </button>
+              </div>
+            </label>
+            {cataloguePending ? <p className="muted small">Looking up catalogue…</p> : null}
+            {catalogueHint ? <p className="muted small">{catalogueHint}</p> : null}
+          </div>
+        </div>
+      ) : null}
+
+      {step === 1 ? (
+        <div className="field-grid">
+          <label className="field">
+            <span>Product name *</span>
             <input
-              value={sizeNew}
-              aria-label="New size"
-              placeholder="500 ml"
-              maxLength={40}
+              value={form.name}
+              onChange={(event) => {
+                nameFromLookup.current = false;
+                set("name", event.target.value);
+              }}
+              placeholder="Clover Full Cream Milk"
+              maxLength={120}
+            />
+          </label>
+          <div className="field">
+            <span>Size</span>
+            <select
+              value={sizePick}
+              aria-label="Size"
               onChange={(event) => {
                 sizeFromLookup.current = false;
-                setSizeNew(event.target.value);
+                setSizePick(event.target.value);
               }}
+            >
+              <option value="">Pick a size</option>
+              {sizes.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+              <option value={OTHER}>Other</option>
+            </select>
+            {sizePick === OTHER ? (
+              <input
+                value={sizeNew}
+                aria-label="New size"
+                placeholder="500 ml"
+                maxLength={40}
+                onChange={(event) => {
+                  sizeFromLookup.current = false;
+                  setSizeNew(event.target.value);
+                }}
+              />
+            ) : null}
+          </div>
+          <div className="field">
+            <span>Category</span>
+            {priceLocked ? (
+              <>
+                <p className="locked-value">{categoryValue || "No category"}</p>
+                <small className="field__hint">
+                  Only the owner or a manager can change this.
+                </small>
+              </>
+            ) : (
+              <>
+                <select
+                  value={categoryPick}
+                  aria-label="Category"
+                  onChange={(event) => setCategoryPick(event.target.value)}
+                >
+                  <option value="">No category</option>
+                  {categories.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                  <option value={OTHER}>Other</option>
+                </select>
+                {categoryPick === OTHER ? (
+                  <input
+                    value={categoryNew}
+                    aria-label="New category"
+                    placeholder="Frozen"
+                    maxLength={40}
+                    onChange={(event) => setCategoryNew(event.target.value)}
+                  />
+                ) : null}
+              </>
+            )}
+          </div>
+          <label className="field">
+            <span>Units</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={1}
+              value={form.qty}
+              onChange={(event) => set("qty", event.target.value)}
             />
-          ) : null}
+          </label>
+          <div className="field field--wide">
+            <span>Use by date</span>
+            <input
+              type="date"
+              aria-label="Use by date"
+              value={form.expiry}
+              onChange={(event) => set("expiry", event.target.value)}
+            />
+            <div className="chips">
+              {DATE_CHOICES.map((choice) => (
+                <button
+                  key={choice.id}
+                  type="button"
+                  className={dateChip === choice.id ? "chip is-on" : "chip"}
+                  aria-pressed={dateChip === choice.id}
+                  onClick={() => set("expiry", expiryForChip(choice.id, now))}
+                >
+                  {choice.label}
+                </button>
+              ))}
+            </div>
+            <small className="field__hint">
+              Use the date on the case.
+              {isDateMissing(form.expiry)
+                ? " Not sure: the row shows a grey Date missing tag."
+                : ""}
+            </small>
+          </div>
+          <label className="field field--wide">
+            <span>Note</span>
+            <input
+              value={form.note}
+              onChange={(event) => set("note", event.target.value)}
+              placeholder="Chilled aisle, check daily"
+              maxLength={500}
+            />
+          </label>
         </div>
-        <div className="field">
-          <span>Category</span>
-          {priceLocked ? (
-            <>
-              <p className="locked-value">{categoryValue || "No category"}</p>
-              <small className="field__hint">
-                Only the owner or a manager can change this.
-              </small>
-            </>
-          ) : (
-            <>
-              <select
-                value={categoryPick}
-                aria-label="Category"
-                onChange={(event) => setCategoryPick(event.target.value)}
-              >
-                <option value="">No category</option>
-                {categories.map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-                <option value={OTHER}>Other</option>
-              </select>
-              {categoryPick === OTHER ? (
-                <input
-                  value={categoryNew}
-                  aria-label="New category"
-                  placeholder="Frozen"
-                  maxLength={40}
-                  onChange={(event) => setCategoryNew(event.target.value)}
-                />
-              ) : null}
-            </>
-          )}
-        </div>
-        <label className="field">
-          <span>Units</span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            step={1}
-            value={form.qty}
-            onChange={(event) => set("qty", event.target.value)}
-          />
-        </label>
-        <label className="field">
-          <span>Cost price</span>
-          <input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="0.01"
-            value={form.buy}
-            onChange={(event) => set("buy", event.target.value)}
-            placeholder="15.99"
-          />
-        </label>
-        <div className="field">
-          <span>Shelf price</span>
-          {priceLocked ? (
-            <>
-              <p className="locked-value">
-                {form.sell.trim()
-                  ? formatMoney(toNumber(form.sell), currency)
-                  : "No price yet"}
-              </p>
-              <small className="field__hint">
-                Only the owner or a manager can change this.
-              </small>
-            </>
-          ) : (
+      ) : null}
+
+      {step === 2 ? (
+        <div className="field-grid">
+          <label className="field">
+            <span>Cost price</span>
             <input
               type="number"
               inputMode="decimal"
               min={0}
               step="0.01"
-              value={form.sell}
-              onChange={(event) => set("sell", event.target.value)}
-              placeholder="21.99"
-              aria-label="Shelf price"
+              value={form.buy}
+              onChange={(event) => set("buy", event.target.value)}
+              placeholder="15.99"
             />
-          )}
-        </div>
-        <div className="field">
-          <span>Use by date</span>
-          <input
-            type="date"
-            aria-label="Use by date"
-            value={form.expiry}
-            onChange={(event) => set("expiry", event.target.value)}
-          />
-          <div className="chips">
-            {DATE_CHOICES.map((choice) => (
-              <button
-                key={choice.id}
-                type="button"
-                className={dateChip === choice.id ? "chip is-on" : "chip"}
-                aria-pressed={dateChip === choice.id}
-                onClick={() => set("expiry", expiryForChip(choice.id, now))}
-              >
-                {choice.label}
-              </button>
-            ))}
+          </label>
+          <div className="field">
+            <span>Shelf price</span>
+            {priceLocked ? (
+              <>
+                <p className="locked-value">
+                  {form.sell.trim()
+                    ? formatMoney(toNumber(form.sell), currency)
+                    : "No price yet"}
+                </p>
+                <small className="field__hint">
+                  Only the owner or a manager can change this.
+                </small>
+              </>
+            ) : (
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                value={form.sell}
+                onChange={(event) => set("sell", event.target.value)}
+                placeholder="21.99"
+                aria-label="Shelf price"
+              />
+            )}
           </div>
-          <small className="field__hint">
-            Use the date on the case.
-            {isDateMissing(form.expiry)
-              ? " Not sure: the row shows a grey Date missing tag."
-              : ""}
-          </small>
+          {form.buy || form.sell ? (
+            <p className="note field--wide">
+              Profit per unit: <b>{formatMoney(margin, currency)}</b>
+              {margin < 0 ? " — selling below cost." : ""}
+            </p>
+          ) : null}
         </div>
-        <label className="field field--wide">
-          <span>Note</span>
-          <input
-            value={form.note}
-            onChange={(event) => set("note", event.target.value)}
-            placeholder="Chilled aisle, check daily"
-            maxLength={500}
-          />
-        </label>
-      </div>
+      ) : null}
 
-      <div className="field field--wide">
-        <span>Photo</span>
-        {form.photo ? (
-          <img className="row-photo" src={form.photo} alt="Product photo preview" />
-        ) : (
-          <div className="row-photo row-photo--empty" aria-hidden="true" />
-        )}
-        <div className="form__actions">
-          {!form.photo ? (
-            <button type="button" className="btn btn--small" onClick={openPhotoPicker}>
-              Add photo
-            </button>
+      {step === 3 ? (
+        <div className="field field--wide">
+          <span>Photo</span>
+          {form.photo ? (
+            <img className="row-photo" src={form.photo} alt="Product photo preview" />
           ) : (
-            <>
-              <button type="button" className="btn btn--small" onClick={openPhotoPicker}>
-                Change photo
-              </button>
-              <button type="button" className="btn btn--small btn--ghost" onClick={removePhoto}>
-                Remove photo
-              </button>
-            </>
+            <div className="row-photo row-photo--empty" aria-hidden="true" />
           )}
+          <div className="form__actions">
+            {!form.photo ? (
+              <button type="button" className="btn btn--small" onClick={openPhotoPicker}>
+                Add photo
+              </button>
+            ) : (
+              <>
+                <button type="button" className="btn btn--small" onClick={openPhotoPicker}>
+                  Change photo
+                </button>
+                <button type="button" className="btn btn--small btn--ghost" onClick={removePhoto}>
+                  Remove photo
+                </button>
+              </>
+            )}
+          </div>
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/*"
+            aria-label="Photo"
+            onChange={(event) => void handlePhotoFile(event.target.files?.[0] ?? null)}
+          />
+          {photoPending ? <p>Reading photo...</p> : null}
+          {photoError ? <p className="alert alert--error">{photoError}</p> : null}
         </div>
-        <input
-          ref={photoInputRef}
-          type="file"
-          accept="image/*"
-          aria-label="Photo"
-          onChange={(event) => void handlePhotoFile(event.target.files?.[0] ?? null)}
-        />
-        {photoPending ? <p>Reading photo...</p> : null}
-        {photoError ? <p className="alert alert--error">{photoError}</p> : null}
-      </div>
+      ) : null}
 
       {scanning ? (
         <ScanSheet
@@ -732,21 +780,20 @@ export function ProductForm({
         </div>
       ) : null}
 
-      {form.buy || form.sell ? (
-        <p className="note">
-          Profit per unit: <b>{formatMoney(margin, currency)}</b>
-          {margin < 0 ? " — selling below cost." : ""}
-        </p>
-      ) : null}
-
       {error ? <p className="alert alert--error">{error}</p> : null}
-      {cataloguePending ? <p className="muted small">Looking up catalogue…</p> : null}
-      {catalogueHint ? <p className="muted small">{catalogueHint}</p> : null}
-      {saved && !error ? (
-        <p className="alert alert--ok">Product saved.</p>
-      ) : null}
+      {saved && !error ? <p className="alert alert--ok">Product saved.</p> : null}
 
       <div className="form__actions">
+        {step > 0 ? (
+          <button type="button" className="btn btn--ghost" onClick={() => setStep((s) => Math.max(0, s - 1))}>
+            Back
+          </button>
+        ) : null}
+        {step < 3 ? (
+          <button type="button" className="btn btn--primary" onClick={() => setStep((s) => Math.min(3, s + 1))}>
+            Next
+          </button>
+        ) : null}
         <button className="btn btn--primary" type="submit" disabled={busy || photoPending}>
           {busy ? "Saving…" : "Save product"}
         </button>
@@ -756,21 +803,6 @@ export function ProductForm({
           onClick={() => (editing ? onCancel() : reset())}
         >
           {editing ? "Cancel edit" : "Clear"}
-        </button>
-      </div>
-
-      {/* The scan action sits at the bottom, where a thumb reaches it. */}
-      <div className="scan-cta">
-        <button
-          className="btn btn--primary"
-          type="button"
-          onClick={(event) =>
-            scanning ? closeScan() : openScan(event.currentTarget)
-          }
-          aria-expanded={scanning}
-          disabled={busy}
-        >
-          <ScanIcon size={18} /> Scan a barcode
         </button>
       </div>
     </form>
