@@ -1,0 +1,14 @@
+/* ---------- piece 3: Add screen ---------- */
+.stepper { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.step { appearance: none; border: 1px solid var(--line-strong); background: var(--card); color: var(--ink); border-radius: var(--r-md); padding: 8px 12px; font: inherit; font-size: var(--fs-small); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: var(--s-2); }
+.step.is-active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent-line); }
+.step.is-done { opacity: 0.7; }
+.step__num { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--card-2); font-size: var(--fs-micro); }
+.step.is-active .step__num { background: var(--accent-ink); color: var(--accent); }
+.add-scan-card { position: relative; overflow: hidden; background: var(--card-2); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s-4); display: grid; gap: var(--s-3); }
+.add-scan-card__shine { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,0.45) 50%, transparent 70%); transform: translateX(-120%); animation: add-shine 1.1s ease-out 1; }
+@keyframes add-shine { to { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .add-scan-card__shine { animation: none; } }
+.add-scan-card__body { display: grid; gap: var(--s-3); position: relative; z-index: 1; }
+.add-scan-card h3 { margin: 0; font-size: var(--fs-h); font-weight: 900; }
+.add-stepper .field-grid { margin-top: var(--s-2); }
