@@ -1,2 +1,10 @@
 /* ---------- piece 2: Stock screen ---------- */
 .stock-cards { display: grid; grid-template-columns: 1fr; gap: var(--space-3); }
+.stock-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); cursor: pointer; transition: border-color var(--motion-fast) var(--motion-ease); }
+.stock-card:hover { border-color: var(--line-strong); }
+.stock-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.stock-card__meta { display: flex; gap: var(--space-3); font-size: var(--text-sm); color: var(--muted); align-items: center; }
+.stock-table { display: none; }
+@media (min-width: 880px) { .stock-cards { display: none; } .stock-table { display: block; } }
+.stock-detail__meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); }
+.stock-detail__meta > div { display: flex; flex-direction: column; gap: var(--space-1); }
