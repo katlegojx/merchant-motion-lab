@@ -1,0 +1,13 @@
+/* ---------- piece 4: Planogram screen ---------- */
+.fridge-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-3); }
+@media (min-width: 600px) { .fridge-cards { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 880px) { .fridge-cards { display: none; } }
+@media (max-width: 879px) { .plan-table, .plan-table__scroll { display: none; } }
+.fridge-card { appearance: none; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: var(--r-md); padding: var(--s-3); display: flex; flex-direction: column; gap: var(--s-2); cursor: pointer; text-align: left; font: inherit; transition: border-color 0.12s ease; }
+.fridge-card:hover { border-color: var(--line-strong); }
+.fridge-card__name { font-size: var(--fs-body); font-weight: 900; }
+.fridge-card__count { font-size: var(--fs-small); color: var(--muted); }
+.plan-block { transition: none; }
+.plan-block--pulse { animation: plan-pulse 0.6s ease-out 1; }
+@keyframes plan-pulse { 0% { transform: scale(1); } 50% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .plan-block--pulse { animation: none; } }
