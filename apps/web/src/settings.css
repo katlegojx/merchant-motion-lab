@@ -1,0 +1,16 @@
+/* Settings screen (rebuilt view layer) */
+.settings.stack {
+  gap: 1rem;
+}
+
+.settings .card.group {
+  scroll-margin-top: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings.stack,
+  .settings .card.group {
+    transition: none;
+    animation: none;
+  }
+}
