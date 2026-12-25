@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       # package-lock.json on main misses the motion package entries, so npm ci
       # fails until the lockfile is synced. Switch back to npm ci after that.
       - run: npm install --no-audit --no-fund
