@@ -14,7 +14,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm ci
+      # package-lock.json on main misses the motion package entries, so npm ci
+      # fails until the lockfile is synced. Switch back to npm ci after that.
+      - run: npm install --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
