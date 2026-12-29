@@ -1,0 +1,50 @@
+name: Android release APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version name (e.g. 1.0.1)'
+        required: true
+        default: '1.0.0'
+      version_code:
+        description: 'Version code (integer)'
+        required: true
+        default: '1'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install mobile deps
+        working-directory: mobile
+        run: npm ci
+      - name: Build web assets
+        working-directory: mobile
+        run: npm run build
+      - name: Sync Capacitor
+        working-directory: mobile
+        run: npx cap sync android
+      - name: Decode keystore
+        run: |
+          echo "${{ secrets.THEMERCHANT_KEYSTORE_BASE64 }}" | base64 -d > mobile/android/app/themerchant.keystore
+      - name: Build release APK
+        working-directory: mobile/android
+        env:
+          THEMERCHANT_STORE_PASSWORD: ${{ secrets.THEMERCHANT_STORE_PASSWORD }}
+          THEMERCHANT_KEY_ALIAS: ${{ secrets.THEMERCHANT_KEY_ALIAS }}
+          THEMERCHANT_KEY_PASSWORD: ${{ secrets.THEMERCHANT_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: The-Merchant-release
+          path: mobile/android/app/build/outputs/apk/release/*.apk
