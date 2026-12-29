@@ -1,1 +1,0 @@
-mobile/capacitor.config.ts
