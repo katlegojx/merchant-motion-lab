@@ -83,6 +83,9 @@ export class ZxingBarcodeDetector {
     const { width, height } = sourceSize(source);
     if (!width || !height) return [];
 
+    // A phone camera frame can be 1920x1080. Shrinking to 1080 on the long
+    // edge keeps ZXing quick enough for a scan loop while keeping EAN bars
+    // sharp enough to read.
     const scale = Math.min(1, MAX_EDGE / Math.max(width, height));
     const w = Math.max(1, Math.round(width * scale));
     const h = Math.max(1, Math.round(height * scale));
@@ -106,6 +109,7 @@ export class ZxingBarcodeDetector {
         },
       ];
     } catch (error) {
+      // NotFoundException is the normal case between frames.
       return [];
     } finally {
       this.reader.reset();
@@ -114,6 +118,7 @@ export class ZxingBarcodeDetector {
 }
 
 export function installBarcodeDetector(scope = window) {
+  // Keep a real native implementation when the device WebView has one.
   if (typeof scope.BarcodeDetector === "function") return false;
   scope.BarcodeDetector = ZxingBarcodeDetector;
   return true;
