@@ -154,11 +154,11 @@ public class MainActivity extends BridgeActivity {
             if (!request.isForMainFrame()) {
                 return false;
             }
-            if ("https".isEqualIgnoreCase(uri.getScheme())) {
+            if ("https".equalsIgnoreCase(uri.getScheme())) {
                 openExternally(uri);
                 return true;
             }
-            // Let Capacitor handle mailto:1, tel: and similar links.
+            // Let Capacitor handle mailto:, tel: and similar links.
             return super.shouldOverrideUrlLoading(view, request);
         }
 
@@ -171,7 +171,7 @@ public class MainActivity extends BridgeActivity {
         }
 
         @Override
-        public void onPageFinished(WebView view, url) {
+        public void onPageFinished(WebView view, String url) {
             super.onPageFinished(view, url);
             if (isLiveUrl(url)) {
                 injectBridge(view);
@@ -181,10 +181,10 @@ public class MainActivity extends BridgeActivity {
 
     /**
      * Capacitor's chrome client already handles camera permission requests,
-     * JavaScript dialogs and file choosers. This adds pop-up handling so a 
-      * sign-in or password-recovery link opened with target=_blank stays in
-     * the app and shares the same WebView session and cookies.
-      */
+     * JavaScript dialogs and file choosers. This adds pop-up handling so a
+     * sign-in or password-recovery link opened with target=_blank stays in the
+     * app and shares the same WebView session and cookies.
+     */
     private final class MerchantChromeClient extends BridgeWebChromeClient {
 
         MerchantChromeClient(Bridge bridge) {
@@ -220,7 +220,8 @@ public class MainActivity extends BridgeActivity {
                             routePopup(Uri.parse(url));
                         }
                     }
-                });
+                }
+            );
 
             popupWebView = popup;
             WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
@@ -248,7 +249,7 @@ public class MainActivity extends BridgeActivity {
             }
             if (isLiveUrl(url)) {
                 webView.loadUrl(url);
-            } else if ("https".isEqualIgnoreCase(uri.getScheme())) {
+            } else if ("https".equalsIgnoreCase(uri.getScheme())) {
                 openExternally(uri);
             } else if (uri.getScheme() != null) {
                 openExternally(uri);
@@ -273,7 +274,7 @@ public class MainActivity extends BridgeActivity {
             "var root=document.head||document.documentElement;" +
             "if(root){root.appendChild(s);}" +
             "}catch(e){}})();";
-        view.evaluateJavaScript(js, null);
+        view.evaluateJavascript(js, null);
     }
 
     private static boolean isLiveUrl(String url) {
@@ -281,7 +282,7 @@ public class MainActivity extends BridgeActivity {
             return false;
         }
         Uri uri = Uri.parse(url);
-        return "https".isEqualIgnoreCase(uri.getScheme()) && LIVE_HOST.equalsIgnoreCase(uri.getHost());
+        return "https".equalsIgnoreCase(uri.getScheme()) && LIVE_HOST.equalsIgnoreCase(uri.getHost());
     }
 
     private void openExternally(Uri uri) {
@@ -307,10 +308,10 @@ public class MainActivity extends BridgeActivity {
         }
 
         PendingSave save = new PendingSave(name, mime, bytes);
-        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P && !hasLacacyWritePermission()) {
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P && !hasLegacyWritePermission()) {
             pendingStorageSave = save;
             runOnUiThread(() -> {
-                if (ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)) {                    
+                if (ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
                     Toast.makeText(this, "Allow storage so The Merchant can save downloads.", Toast.LENGTH_LONG).show();
                 }
                 ActivityCompat.requestPermissions(this, new String[] { Manifest.permission.WRITE_EXTERNAL_STORAGE }, STORAGE_REQUEST);
@@ -352,16 +353,25 @@ public class MainActivity extends BridgeActivity {
         executor.execute(
             () -> {
                 try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         writeWithMediaStore(save);
                     } else {
                         writeLegacyFile(save);
                     }
-                    runOnUiThread(() -> Toast.makeText(this, "Saved to Downloads/The Merchant", Toast.LENGTH_LONG).show());
+                    runOnUiThread(() ->
+                        Toast.makeText(
+                            this,
+                            "Saved to Downloads/" + DOWNLOAD_FOLDER + "/" + save.name,
+                            Toast.LENGTH_LONG
+                        ).show()
+                    );
                 } catch (Exception error) {
-                    runOnUiThread(() -> Toast.makeText(this, "Could not save the file.", Toast.LENGTH_LONG).show());
+                    runOnUiThread(() ->
+                        Toast.makeText(this, "Could not save the file. Check free space and try again.", Toast.LENGTH_LONG).show()
+                    );
                 }
-            });
+            }
+        );
     }
 
     private void writeWithMediaStore(PendingSave save) throws IOException {
@@ -369,16 +379,18 @@ public class MainActivity extends BridgeActivity {
         ContentValues values = new ContentValues();
         values.put(MediaStore.Downloads.DISPLAY_NAME, save.name);
         values.put(MediaStore.Downloads.MIME_TYPE, save.mime);
-        values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + File.separator + DOWNLOAD_FOLDE);
+        values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + DOWNLOAD_FOLDER);
         values.put(MediaStore.Downloads.IS_PENDING, 1);
 
-        Uri uri;
+        Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        if (uri == null) {
+            throw new IOException("Downloads collection refused the file");
+        }
         try {
-            uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-            if (uri == null) {
-                throw new IOException("Unable to create download entry");
-            }
-            try (OutputStream out = resolver.openOutputStream(uri)) {                    
+            try (OutputStream out = resolver.openOutputStream(uri)) {
+                if (out == null) {
+                    throw new IOException("No output stream for download");
+                }
                 out.write(save.bytes);
                 out.flush();
             }
@@ -389,11 +401,11 @@ public class MainActivity extends BridgeActivity {
             resolver.delete(uri, null, null);
             throw error;
         }
-        }
+    }
 
     private void writeLegacyFile(PendingSave save) throws IOException {
         File downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-        File folder = new File(downloads, DOWNLOAD_FOLDE);
+        File folder = new File(downloads, DOWNLOAD_FOLDER);
         if (!folder.exists() && !folder.mkdirs()) {
             throw new IOException("Could not create the download folder");
         }
