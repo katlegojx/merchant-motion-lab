@@ -717,3 +717,41 @@ telegram-code__value, .telegram-code__value { font-family: var(--font-mono); fon
 .expiry-bar__fill--warn { background: var(--state-warn); }
 .expiry-bar__fill--ok { background: var(--ok); }
 @media (max-width: 640px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------- print: plain white paper, no screen controls ---------- */
+@media print {
+  :root {
+    --bg: #ffffff !important;
+    --card: #ffffff !important;
+    --card-2: #ffffff !important;
+    --ink: #000000 !important;
+    --ink-soft: #000000 !important;
+    --muted: #000000 !important;
+    --line: #000000 !important;
+    --line-strong: #000000 !important;
+    --shadow: none !important;
+    --shadow-soft: none !important;
+  }
+  html, body { background: #ffffff !important; background-color: #ffffff !important; }
+  /* Screen-only controls and the animated canvases never print. */
+  canvas,
+  .fab-scan,
+  .launcher,
+  .helper-ask,
+  .row-actions,
+  .controls,
+  .chips,
+  .form__actions,
+  .dateneed,
+  button,
+  input,
+  select { display: none !important; }
+  /* White paper and dark ink, even if a dark theme or motion is on. */
+  body, body * {
+    background-color: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+}

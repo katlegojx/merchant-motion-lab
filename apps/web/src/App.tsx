@@ -1628,7 +1628,7 @@ export default function App() {
         ) : null}
       </main>
 
-      {!noStoresYet && !nameStep ? (
+      {!noStoresYet && !nameStep && can(role, "writeStock") ? (
         <div className="fab-scan">
           <button
             type="button"
