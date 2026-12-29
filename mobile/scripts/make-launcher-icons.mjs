@@ -1,3 +1,8 @@
+// Write crisp launcher icons after @capacitor/assets runs.
+//
+// The generic generator adds white padding around legacy icons and emits the
+// adaptive foreground at 48dp. Launchers expect 108dp for the foreground, so
+// this script writes both sets from our navy-and-gold sources.
 import { readdir, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,6 +25,7 @@ for (const [density, size] of Object.entries(LEGACY)) {
 
   await sharp(await png(join(assets, "icon-only.png"), size)).toFile(join(dir, "ic_launcher.png"));
 
+  // Round icon: the navy square clipped to a circle, transparent corners.
   const mask = Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="#fff"/></svg>`,
   );
@@ -37,6 +43,8 @@ for (const [density, size] of Object.entries(ADAPTIVE)) {
   );
 }
 
+// The adaptive icon background is a solid colour resource, so the generated
+// bitmap backgrounds are not used. Remove them to keep the APK tidy.
 for (const entry of await readdir(res)) {
   if (!entry.startsWith("mipmap-")) continue;
   const dir = join(res, entry);
